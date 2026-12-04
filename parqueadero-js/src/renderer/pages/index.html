@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Inicio de Sesión - Parking La Primera</title>
+  <link rel="stylesheet" href="../styles/index.css">
+  <link rel="stylesheet" href="../styles/notifications.css">
+</head>
+<body>
+
+  <div class="app-layout">
+
+    <!-- Header Azul -->
+    <header class="hero-header">
+      <div class="hero-left">
+        <h2>SYSTEM PARKING LA PRIMERA</h2>
+        <p>Administración de estacionamiento</p>
+      </div>
+      <div class="hero-right">
+        <!-- Reloj y fecha dinámicos -->
+        <div id="fechaActual" class="date-text">Cargando fecha...</div>
+        <div id="horaActual" class="time-text">--:--</div>
+      </div>
+    </header>
+
+    <!-- Área de Contenido Principal -->
+    <main class="main-workspace">
+      
+      <!-- Cuadrícula Principal (Info a la izq, Login a la der) -->
+      <div class="login-grid">
+        
+        <!-- Columna 1: Bienvenida -->
+        <section class="welcome-section">
+          <div class="welcome-icon">P</div>
+          <h2 class="welcome-title">Bienvenido a su<br>espacio de trabajo.</h2>
+          <p class="welcome-description">
+            Registre vehículos, gestione los cobros y consulte la información de su parqueadero en un solo lugar.
+          </p>
+          <hr class="welcome-divider">
+          <p class="welcome-footer-note">
+            Ingrese con su usuario y contraseña autorizados.
+          </p>
+        </section>
+
+        <!-- Columna 2: Tarjeta de Login -->
+        <section class="login-section">
+          <div class="login-card">
+            <h3 class="card-title">Iniciar sesión</h3>
+            
+            <form id="loginForm">
+              <div class="form-group">
+                <label for="usuario">Usuario</label>
+                <input type="text" id="usuario" class="input-control custom-input-blue" placeholder="Ingrese su usuario" required>
+              </div>
+
+              <div class="form-group">
+                <label for="password">Contraseña</label>
+                <input type="password" id="password" class="input-control custom-input-blue" placeholder="Ingrese su contraseña" required>
+              </div>
+
+              <div id="loginLockoutBanner" style="display: none; background-color: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 14px; text-align: center;">
+                Intentos agotados. Intente nuevamente en <span id="lockoutCountdown">30</span>s
+              </div>
+
+              <button type="submit" class="btn-primary btn-submit">Ingresar</button>
+            </form>
+
+            <a href="crear-cuenta.html" class="register-link">¿Crear un nuevo usuario?</a>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div class="footer-left">Gestión de estacionamiento · La Primera</div>
+      <div class="footer-right">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-right: 6px; vertical-align: middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        Acceso al sistema
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- SCRIPTS Y MÓDULOS -->
+  <script src="../components/notifications.js"></script>
+  
+  <script src="../components/clock.js"></script>
+  <script src="scripts/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Usuarios - Parking La Primera</title>
+  <link rel="stylesheet" href="../styles/usuarios.css">
+  <link rel="stylesheet" href="../styles/notifications.css">
+</head>
+<body>
+
+  <div class="app-layout">
+
+    <!-- Header Azul -->
+    <header class="hero-header">
+      <div class="hero-left">
+        <h2>Gestión de Usuarios</h2>
+        <p>Listado de cuentas autorizadas en el sistema.</p>
+      </div>
+      <div class="hero-right">
+        <div id="fechaActual" class="date-text">Cargando fecha...</div>
+        <div id="horaActual" class="time-text">--:--</div>
+      </div>
+    </header>
+
+    <!-- Área de Contenido Principal -->
+    <main class="main-workspace">
+      
+      <!-- Barra Superior de Herramientas -->
+      <div class="toolbar-container">
+        <a href="menu.html" class="back-link">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Volver al menú
+        </a>
+
+        <div class="toolbar-actions">
+          <div class="search-input-wrapper">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="buscarUsuario" class="search-input" placeholder="Buscar por nombre o usuario...">
+          </div>
+
+          <button type="button" id="btnAbrirNuevoUsuario" class="btn-primary">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Nuevo Usuario
+          </button>
+        </div>
+      </div>
+
+      <!-- Cuadrícula de Tarjetas Individuales de Usuario -->
+      <div id="contenedorTarjetasUsuarios" class="user-cards-grid">
+        <!-- Renderizado dinámico de tarjetas -->
+      </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div class="footer-left">Gestión de estacionamiento · La Primera</div>
+      <div class="footer-right">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-right: 6px; vertical-align: middle;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        Administración de usuarios
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- MODAL: Editar Información de Usuario -->
+  <div id="modalEditarUsuario" class="modal-overlay">
+    <div class="modal-content-card">
+      <div class="modal-header-bar">
+        <h3>
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          Editar Usuario
+        </h3>
+        <button type="button" class="btn-close-modal" id="btnCerrarModalEdit">&times;</button>
+      </div>
+
+      <div class="modal-body-form">
+        <!-- Campo oculto para identificar usuario original -->
+        <input type="hidden" id="editUsuarioOriginal">
+
+        <div class="form-group">
+          <label for="editNombre">Nombre Completo</label>
+          <input type="text" id="editNombre" class="input-control" placeholder="Ej. Juan Pérez">
+        </div>
+
+        <div class="form-group">
+          <label for="editUsuario">Usuario / Correo</label>
+          <input type="text" id="editUsuario" class="input-control" placeholder="Ej. jperez o jperez@correo.com">
+        </div>
+
+        <div class="form-group">
+          <label for="editTelefono">Teléfono / Celular</label>
+          <input type="text" id="editTelefono" class="input-control" placeholder="Ej. 3001234567">
+        </div>
+
+        <div class="form-group">
+          <label for="editNuevaPass">Nueva Contraseña (Opcional)</label>
+          <input type="password" id="editNuevaPass" class="input-control" placeholder="Dejar en blanco para mantener la actual">
+        </div>
+
+        <div class="form-group">
+          <label for="editConfirmarPass">Confirmar Nueva Contraseña</label>
+          <input type="password" id="editConfirmarPass" class="input-control" placeholder="Repita la nueva contraseña">
+        </div>
+
+        <!-- Zona de Autorización Administrativa -->
+        <div class="admin-auth-box">
+          <label for="editAdminPass">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            Contraseña de Administrador (Requerida)
+          </label>
+          <input type="password" id="editAdminPass" class="input-control input-admin-auth" placeholder="Digite contraseña de admin para aplicar cambios">
+        </div>
+      </div>
+
+      <div class="modal-footer-bar">
+        <button type="button" id="btnEliminarUsuario" class="btn-danger-outline" title="Eliminar este usuario">
+          Eliminar
+        </button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" id="btnCancelarEdit" class="btn-outline">Cancelar</button>
+          <button type="button" id="btnGuardarEdit" class="btn-primary">Guardar Cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Registrar Nuevo Usuario -->
+  <div id="modalNuevoUsuario" class="modal-overlay">
+    <div class="modal-content-card">
+      <div class="modal-header-bar">
+        <h3>
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+          Nuevo Usuario
+        </h3>
+        <button type="button" class="btn-close-modal" id="btnCerrarModalNuevo">&times;</button>
+      </div>
+
+      <div class="modal-body-form">
+        <div class="form-group">
+          <label for="nuevoNombre">Nombre Completo *</label>
+          <input type="text" id="nuevoNombre" class="input-control" placeholder="Ej. Carlos Rodríguez">
+        </div>
+
+        <div class="form-group">
+          <label for="nuevoUsuario">Usuario / Correo *</label>
+          <input type="text" id="nuevoUsuario" class="input-control" placeholder="Ej. crodriguez">
+        </div>
+
+        <div class="form-group">
+          <label for="nuevoTelefono">Teléfono / Celular</label>
+          <input type="text" id="nuevoTelefono" class="input-control" placeholder="Ej. 3109876543">
+        </div>
+
+        <div class="form-group">
+          <label for="nuevoPassword">Contraseña *</label>
+          <input type="password" id="nuevoPassword" class="input-control" placeholder="Digite la contraseña">
+        </div>
+
+        <div class="form-group">
+          <label for="nuevoPasswordConfirm">Confirmar Contraseña *</label>
+          <input type="password" id="nuevoPasswordConfirm" class="input-control" placeholder="Repita la contraseña">
+        </div>
+
+        <!-- Zona de Autorización Administrativa -->
+        <div class="admin-auth-box">
+          <label for="nuevoAdminPass">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            Contraseña de Administrador (Requerida)
+          </label>
+          <input type="password" id="nuevoAdminPass" class="input-control input-admin-auth" placeholder="Digite contraseña de admin para autorizar creación">
+        </div>
+      </div>
+
+      <div class="modal-footer-bar" style="justify-content: flex-end;">
+        <button type="button" id="btnCancelarNuevo" class="btn-outline">Cancelar</button>
+        <button type="button" id="btnGuardarNuevo" class="btn-primary">Crear Usuario</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script src="../components/notifications.js"></script>
+  
+  <script src="../components/clock.js"></script>
+  <script src="scripts/usuarios.js"></script>
+</body>
+</html>
