@@ -11,6 +11,8 @@
   const modalEditSubtitle = document.getElementById('modalEditSubtitle');
   const editPasswordAuth = document.getElementById('editPasswordAuth');
 
+  const esc = (v) => window.escapeHtml(v);
+
   function limpiarMontoNumerico(val) {
     return parseFloat(String(val || '').replace(/[^0-9.]/g, '')) || 0;
   }
@@ -54,28 +56,33 @@
       return;
     }
 
+    // Se construyen las filas fuera del DOM y se insertan de una sola vez (10.000 registros sin congelar la vista).
+    const fragmento = document.createDocumentFragment();
+
     if (tipo === 'tipo1') {
       thead.className = 'table-header-row-6';
       thead.innerHTML = '<div>Placa</div><div>Vehículo</div><div>Servicio</div><div>Entrada</div><div>Salida</div><div>Cobro</div>';
       registros.forEach((r) => {
         const entrada = new Date(r.entrada).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
         const salida = r.salida ? new Date(r.salida).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : 'Adentro';
-        const cobro = r.cobro ? `${r.cobro.toLocaleString('es-CO')}` : '---';
+        const monto = (r.salida ? Number(r.cobro) || 0 : 0) + (Number(r.pagoSuscripcion) || 0);
+        const cobro = monto ? `${monto.toLocaleString('es-CO')}` : '---';
 
         const row = document.createElement('div');
         row.className = 'table-data-row-6';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <div style="font-weight:bold;">${r.placa}</div>
-          <div>${r.tipoVehiculo}</div>
-          <div>${r.tipoServicio.toUpperCase()}</div>
-          <div>${entrada}</div>
-          <div>${salida}</div>
-          <div class="fw-bold-blue">${cobro}</div>
+          <div style="font-weight:bold;">${esc(r.placa)}</div>
+          <div>${esc(r.tipoVehiculo)}</div>
+          <div>${esc(String(r.tipoServicio || '').toUpperCase())}</div>
+          <div>${esc(entrada)}</div>
+          <div>${esc(salida)}</div>
+          <div class="fw-bold-blue">${esc(cobro)}</div>
         `;
         row.addEventListener('dblclick', () => abrirModalEdicion(r));
-        tbody.appendChild(row);
+        fragmento.appendChild(row);
       });
+      tbody.appendChild(fragmento);
     } else {
       thead.className = 'table-header-row-7';
       thead.innerHTML = '<div>Placa</div><div>Servicio</div><div>Cliente</div><div>Cédula</div><div>Teléfono</div><div>Vencimiento</div><div>Estado suscripción</div>';
@@ -86,15 +93,15 @@
           telefono: r.telefonoCliente || 'N/A',
           cedula: r.cedulaCliente || 'N/A',
           fechaInicio: r.entrada,
-          fechaVencimiento: new Date(new Date(r.entrada).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+          fechaVencimiento: new Date(new Date(r.entrada).getTime() + (r.tipoServicio === 'media_mensualidad' ? 15 : 30) * 24 * 60 * 60 * 1000).toISOString()
         };
 
-        const nomServicio = r.tipoServicio.replace('_', ' ').toUpperCase();
+        const nomServicio = String(r.tipoServicio || '').replace(/_/g, ' ').toUpperCase();
         const estadoInfo = cliente.estadoCalculado || { alDia: true, mesesPendientes: 0, texto: 'Al día' };
 
         const badgeHtml = estadoInfo.alDia
-          ? `<span class="badge-status badge-al-dia" title="${estadoInfo.texto}"><span class="status-dot dot-green"></span> Al día</span>`
-          : `<span class="badge-status badge-pendiente" title="${estadoInfo.diasVencido} días vencido"><span class="status-dot dot-red"></span> Pendiente (${estadoInfo.mesesPendientes} ${estadoInfo.mesesPendientes === 1 ? 'mes' : 'meses'})</span>`;
+          ? `<span class="badge-status badge-al-dia" title="${esc(estadoInfo.texto)}"><span class="status-dot dot-green"></span> Al día</span>`
+          : `<span class="badge-status badge-pendiente" title="${esc(estadoInfo.diasVencido)} días vencido"><span class="status-dot dot-red"></span> Pendiente (${esc(estadoInfo.mesesPendientes)} ${estadoInfo.mesesPendientes === 1 ? 'mes' : 'meses'})</span>`;
 
         const fechaVencText = cliente.fechaVencimiento
           ? new Date(cliente.fechaVencimiento).toLocaleDateString('es-CO')
@@ -104,17 +111,18 @@
         row.className = 'table-data-row-7';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <div style="font-weight:bold;">${r.placa}</div>
-          <div>${nomServicio}</div>
-          <div>${cliente.nombre || 'No reg.'}</div>
-          <div>${cliente.cedula || r.cedulaCliente || 'N/A'}</div>
-          <div>${cliente.telefono || 'N/A'}</div>
-          <div>${fechaVencText}</div>
+          <div style="font-weight:bold;">${esc(r.placa)}</div>
+          <div>${esc(nomServicio)}</div>
+          <div>${esc(cliente.nombre || 'No reg.')}</div>
+          <div>${esc(cliente.cedula || r.cedulaCliente || 'N/A')}</div>
+          <div>${esc(cliente.telefono || 'N/A')}</div>
+          <div>${esc(fechaVencText)}</div>
           <div>${badgeHtml}</div>
         `;
         row.addEventListener('dblclick', () => abrirModalEdicion(r));
-        tbody.appendChild(row);
+        fragmento.appendChild(row);
       });
+      tbody.appendChild(fragmento);
     }
   }
 
@@ -270,13 +278,39 @@
     }
   });
 
+  // Imprimir informe: genera el ticket de ganancias del día. Siempre se muestra la
+  // vista previa en pantalla; si hay impresora conectada además se envía a imprimir.
   document.getElementById('btnImprimir').addEventListener('click', async () => {
     try {
       await window.parkingAPI.reports.registerReportIncome();
     } catch (e) {
       console.error('Error registrando ganancias de informe:', e);
     }
-    window.print();
+
+    let res = null;
+    try {
+      res = await window.parkingAPI.reports.getDailySummary();
+    } catch (e) {
+      res = null;
+    }
+    if (!res || !res.ok) {
+      window.mostrarNotificacion({
+        tipo: 'error',
+        titulo: 'Informe no disponible',
+        mensaje: (res && res.mensaje) || 'No se pudo generar el informe de ganancias del día.'
+      });
+      return;
+    }
+
+    const printer = window.PrinterService;
+    const hayImpresora = Boolean(printer && printer.estaConectada());
+    window.TicketsUI.mostrarTicketInforme(res.resumen, (resumen) => {
+      if (printer) printer.imprimirInformeDia(resumen);
+    }, { sinImpresora: !hayImpresora });
+
+    if (printer) {
+      await printer.imprimirInformeDia(res.resumen);
+    }
   });
 
   document.getElementById('btnVaciar').addEventListener('click', async () => {

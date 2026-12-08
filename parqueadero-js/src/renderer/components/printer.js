@@ -8,6 +8,25 @@
 
   const STORAGE_KEY = 'parking_printer_settings';
 
+  function esc(valor) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(valor);
+    return String(valor === undefined || valor === null ? '' : valor)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function pesos(valor) {
+    return '$' + (Number(valor) || 0).toLocaleString('es-CO');
+  }
+
+  // Línea de ticket de 32 columnas: texto a la izquierda y valor a la derecha.
+  function lineaTicket(izq, der, ancho = 32) {
+    const a = String(izq);
+    const b = String(der);
+    const espacios = Math.max(1, ancho - a.length - b.length);
+    return `${a}${' '.repeat(espacios)}${b}`.slice(0, Math.max(ancho, a.length + b.length + 1));
+  }
+
   // UUIDs conocidos de servicios y características para impresoras térmicas Bluetooth (ESC/POS)
   const BT_SERVICES = [
     '000018f0-0000-1000-8000-00805f9b34fb',
@@ -320,6 +339,145 @@
     }
 
     /**
+     * Comandos ESC/POS del ticket de ganancias del día.
+     */
+    generarComandosInforme(resumen) {
+      const encoder = new TextEncoder();
+      const chunks = [];
+      const append = (str) => chunks.push(encoder.encode(str));
+      const appendBytes = (bytes) => chunks.push(new Uint8Array(bytes));
+      const r = resumen || {};
+      const info = r.parqueadero || { nombre: 'PARKING LA PRIMERA', nit: '' };
+      const fecha = new Date(r.fecha || Date.now());
+
+      appendBytes([0x1B, 0x40]);
+      appendBytes([0x1B, 0x61, 0x01]);
+      appendBytes([0x1B, 0x45, 0x01]);
+      append('================================\n');
+      append(`${info.nombre}\n`);
+      if (info.nit) append(`NIT: ${info.nit}\n`);
+      append('INFORME DE GANANCIAS DEL DIA\n');
+      append('================================\n');
+      appendBytes([0x1B, 0x45, 0x00]);
+      appendBytes([0x1B, 0x61, 0x00]);
+      append(`Fecha: ${fecha.toLocaleDateString('es-CO')}\n`);
+      append(`Hora:  ${fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true })}\n`);
+
+      const grupo = (g) => {
+        if (!g) return;
+        append('--------------------------------\n');
+        append(`${g.titulo}\n`);
+        (g.detalle || []).forEach((d) => {
+          append(`${lineaTicket(`${d.etiqueta} (${d.vehiculos})`, pesos(d.ganancias))}\n`);
+        });
+        appendBytes([0x1B, 0x45, 0x01]);
+        append(`${lineaTicket(`${g.vehiculos} vehiculos`, pesos(g.ganancias))}\n`);
+        appendBytes([0x1B, 0x45, 0x00]);
+      };
+      grupo(r.porTiempo);
+      grupo(r.suscripciones);
+
+      append('================================\n');
+      appendBytes([0x1B, 0x45, 0x01]);
+      append(`${lineaTicket(`TOTAL ${r.totalVehiculos || 0} veh.`, pesos(r.totalGanancias))}\n`);
+      appendBytes([0x1B, 0x45, 0x00]);
+      append('================================\n\n\n');
+      appendBytes([0x1D, 0x56, 0x42, 0x00]);
+
+      const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+      const result = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const chunk of chunks) {
+        result.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return result;
+    }
+
+    /**
+     * HTML térmico (58 mm) del ticket de ganancias del día.
+     */
+    construirHTMLInforme(resumen) {
+      const r = resumen || {};
+      const info = r.parqueadero || { nombre: 'PARKING LA PRIMERA', nit: '' };
+      const fecha = new Date(r.fecha || Date.now());
+      const grupo = (g) => {
+        if (!g) return '';
+        const filas = (g.detalle || []).map((d) =>
+          `<div class="row"><span>${esc(d.etiqueta)} (${esc(d.vehiculos)})</span><span>${esc(pesos(d.ganancias))}</span></div>`
+        ).join('');
+        return `
+          <div class="line">--------------------------------</div>
+          <div class="bold">${esc(g.titulo)}</div>
+          ${filas}
+          <div class="row bold"><span>${esc(g.vehiculos)} vehículos</span><span>${esc(pesos(g.ganancias))}</span></div>`;
+      };
+      return `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            @page { size: 58mm auto; margin: 0; }
+            body { font-family: 'Courier New', Courier, monospace; font-size: 12px; line-height: 1.25; margin: 0; padding: 4mm 2mm; color: #000; width: 54mm; }
+            .center { text-align: center; }
+            .bold { font-weight: bold; }
+            .large { font-size: 15px; }
+            .row { display: flex; justify-content: space-between; margin: 3px 0; gap: 4px; }
+            .line { text-align: center; margin: 4px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="center bold large">${esc(info.nombre)}</div>
+          ${info.nit ? `<div class="center">NIT: ${esc(info.nit)}</div>` : ''}
+          <div class="center">INFORME DE GANANCIAS DEL DÍA</div>
+          <div class="line">================================</div>
+          <div class="row"><span>Fecha:</span><span>${esc(fecha.toLocaleDateString('es-CO'))}</span></div>
+          <div class="row"><span>Hora:</span><span>${esc(fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true }))}</span></div>
+          ${grupo(r.porTiempo)}
+          ${grupo(r.suscripciones)}
+          <div class="line">================================</div>
+          <div class="row bold large"><span>TOTAL ${esc(r.totalVehiculos || 0)} veh.</span><span>${esc(pesos(r.totalGanancias))}</span></div>
+          <div class="line">================================</div>
+        </body>
+        </html>
+      `;
+    }
+
+    /**
+     * Imprime el ticket de ganancias del día. Sin impresora solo avisa (la
+     * previsualización en pantalla la muestra TicketsUI).
+     */
+    async imprimirInformeDia(resumen) {
+      if (!this.estaConectada()) {
+        if (window.Notificaciones) {
+          window.Notificaciones.impresoraNoConectada('No hay impresora conectada. Se muestra la vista previa del informe en pantalla.');
+        }
+        return { exito: false, sinImpresora: true };
+      }
+      try {
+        if (this.config.tipo === 'bluetooth' || (this.config.tipo === 'usb' && this.dispositivoUSB)) {
+          const enviado = await this.enviarRawBytes(this.generarComandosInforme(resumen));
+          if (enviado) {
+            if (window.Notificaciones) window.Notificaciones.exito('Informe impreso', 'Ticket de ganancias del día impreso correctamente.');
+            return { exito: true };
+          }
+        }
+        await this.imprimirTermicoHTML('informe', resumen);
+        if (window.Notificaciones) {
+          window.Notificaciones.exito('Informe impreso', `Orden enviada a ${this.config.nombre || 'impresora'}.`);
+        }
+        return { exito: true };
+      } catch (err) {
+        console.error('Error al imprimir informe del día:', err);
+        if (window.Notificaciones) {
+          window.Notificaciones.impresoraNoConectada('Fallo en la comunicación con la impresora conectada.');
+        }
+        return { exito: false, error: err.message };
+      }
+    }
+
+    /**
      * Envía comandos binarios al dispositivo Bluetooth o USB
      */
     async enviarRawBytes(bytes) {
@@ -373,22 +531,22 @@
           const horaEnt = datos.entrada ? new Date(datos.entrada).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true }) : '--:--';
           cuerpoEspecifico = `
             <div class="line">--------------------------------</div>
-            <div class="row"><span>Entrada:</span><span>${horaEnt}</span></div>
-            <div class="row"><span>Salida:</span><span>${horaStr}</span></div>
+            <div class="row"><span>Entrada:</span><span>${esc(horaEnt)}</span></div>
+            <div class="row"><span>Salida:</span><span>${esc(horaStr)}</span></div>
             <div class="line">--------------------------------</div>
-            <div class="row bold large"><span>TOTAL:</span><span>${total}</span></div>
+            <div class="row bold large"><span>TOTAL:</span><span>${esc(total)}</span></div>
           `;
         } else {
           cuerpoEspecifico = `
             <div class="line">--------------------------------</div>
-            <div class="row"><span>Hora entrada:</span><span>${horaStr}</span></div>
+            <div class="row"><span>Hora entrada:</span><span>${esc(horaStr)}</span></div>
             <div class="row bold"><span>ESTADO:</span><span>EN PARQUEADERO</span></div>
             <div class="line">--------------------------------</div>
             <div class="center note">Conserve este ticket para la entrega del vehículo.</div>
           `;
         }
 
-        const html = `
+        const html = tipo === 'informe' ? this.construirHTMLInforme(datos) : `
           <!DOCTYPE html>
           <html>
           <head>
@@ -423,16 +581,16 @@
             <div class="center">NIT: 900.824.120-1</div>
             <div class="center">${tipo === 'cobro' ? 'COMPROBANTE DE COBRO' : 'TICKET DE INGRESO'}</div>
             <div class="line">================================</div>
-            <div class="row"><span>Fecha:</span><span>${fechaStr}</span></div>
-            <div class="row"><span>Hora:</span><span>${horaStr}</span></div>
+            <div class="row"><span>Fecha:</span><span>${esc(fechaStr)}</span></div>
+            <div class="row"><span>Hora:</span><span>${esc(horaStr)}</span></div>
             <div class="plate-box">
-              <div class="large bold">${placa}</div>
-              <div>${tipoVehiculo} · ${tipoServicio}</div>
+              <div class="large bold">${esc(placa)}</div>
+              <div>${esc(tipoVehiculo)} · ${esc(tipoServicio)}</div>
             </div>
             ${cuerpoEspecifico}
             <div class="line">--------------------------------</div>
-            <div class="row"><span>Cliente:</span><span>${clienteNom}</span></div>
-            <div class="row"><span>Cédula:</span><span>${clienteCed}</span></div>
+            <div class="row"><span>Cliente:</span><span>${esc(clienteNom)}</span></div>
+            <div class="row"><span>Cédula:</span><span>${esc(clienteCed)}</span></div>
             <div class="line">================================</div>
             <div class="center note">¡Gracias por utilizar nuestro servicio!</div>
           </body>
@@ -571,7 +729,7 @@
                 ${estadoConectada ? '● CONECTADA' : '○ DESCONECTADA'}
               </span>
             </div>
-            <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${nombreActual}</div>
+            <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${esc(nombreActual)}</div>
             <div style="font-size: 12.5px; color: #64748b; margin-top: 2px;">Tipo de conexión: <strong>${tipoActual}</strong></div>
           </div>
 
@@ -596,7 +754,7 @@
                 <label style="font-size: 12px; font-weight: 600; color: #64748b; display: block; margin-bottom: 4px;">O seleccionar impresora instalada en Windows:</label>
                 <select id="selectImpresoraSistema" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px;">
                   <option value="">-- Seleccionar impresora del sistema --</option>
-                  ${impresorasSistema.map(p => `<option value="${p.name}" ${p.name === this.config.nombre ? 'selected' : ''}>${p.name} ${p.isDefault ? '(Predeterminada)' : ''}</option>`).join('')}
+                  ${impresorasSistema.map(p => `<option value="${esc(p.name)}" ${p.name === this.config.nombre ? 'selected' : ''}>${esc(p.name)} ${p.isDefault ? '(Predeterminada)' : ''}</option>`).join('')}
                 </select>
               </div>
             ` : ''}
@@ -661,7 +819,7 @@
           entrada: new Date().toISOString(),
           nombre: 'Ticket de Prueba',
           cedula: '000000',
-          tarifaTexto: '$1.500 / 15m'
+          tarifaTexto: '$1.500 / hora'
         });
       });
 

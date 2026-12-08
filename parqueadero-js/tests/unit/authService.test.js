@@ -27,6 +27,39 @@ describe('AuthService - Autenticación, RBAC y renovación de clave v2.0', () =>
     expect(auth.validarCredenciales('noexiste', '123').ok).toBe(false);
   });
 
+  test('CP03 / DEF-006: al 5.º intento fallido bloquea el inicio de sesión 30 segundos', () => {
+    let reloj = 1000000;
+    const authBloqueo = new AuthService(mockUserRepo, mockConfigRepo, { now: () => reloj });
+
+    for (let i = 1; i <= 4; i++) {
+      const r = authBloqueo.validarCredenciales('cajero_test', 'clave_erronea');
+      expect(r.ok).toBe(false);
+      expect(r.bloqueado).toBe(false);
+    }
+    const quinto = authBloqueo.validarCredenciales('cajero_test', 'clave_erronea');
+    expect(quinto.bloqueado).toBe(true);
+    expect(quinto.restanteMs).toBe(30000);
+
+    // Durante el bloqueo ni siquiera la clave correcta entra.
+    reloj += 29000;
+    expect(authBloqueo.validarCredenciales('cajero_test', 'Caj@2026test').bloqueado).toBe(true);
+
+    reloj += 1001;
+    expect(authBloqueo.validarCredenciales('cajero_test', 'Caj@2026test').ok).toBe(true);
+  });
+
+  test('CP04: los campos vacíos no cuentan como intento fallido', () => {
+    const authVacio = new AuthService(mockUserRepo, mockConfigRepo);
+    for (let i = 0; i < 6; i++) {
+      expect(authVacio.validarCredenciales('', '').bloqueado).toBeUndefined();
+    }
+  });
+
+  test('CP45: el hash almacenado no sirve como contraseña', () => {
+    const authHash = new AuthService(mockUserRepo, mockConfigRepo);
+    expect(authHash.validarCredenciales('cajero_test', hashSha256('Caj@2026test')).ok).toBe(false);
+  });
+
   test('Control de acceso RBAC por rol', () => {
     expect(auth.puedeAcceder('cajero', 'registrar')).toBe(true);
     expect(auth.puedeAcceder('cajero', 'tarifas')).toBe(false);

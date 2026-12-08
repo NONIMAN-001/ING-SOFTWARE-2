@@ -19,7 +19,8 @@ contextBridge.exposeInMainWorld('parkingAPI', {
   },
   tariffs: {
     getAll: () => ipcRenderer.invoke('tariffs:get-all'),
-    update: (tarifas, passwordAdmin) => ipcRenderer.invoke('tariffs:update', { tarifas, passwordAdmin })
+    update: (tarifas, passwordAdmin, toleranciaMinutos) =>
+      ipcRenderer.invoke('tariffs:update', { tarifas, passwordAdmin, toleranciaMinutos })
   },
   users: {
     list: (filtro) => ipcRenderer.invoke('users:list', { filtro }),
@@ -30,6 +31,7 @@ contextBridge.exposeInMainWorld('parkingAPI', {
   },
   reports: {
     getDailyIncome: () => ipcRenderer.invoke('reports:daily-income'),
+    getDailySummary: () => ipcRenderer.invoke('reports:daily-summary'),
     getHistory: (tipo) => ipcRenderer.invoke('reports:get-history', { tipo }),
     updateRecord: (id, datos, adminPassword) =>
       ipcRenderer.invoke('reports:update-record', { id, datos, adminPassword }),

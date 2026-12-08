@@ -1,71 +1,70 @@
 (function () {
-  const MAX_CHAR_LIMIT = 100;
-  const CAMPOS_CUENTA = ['nombre', 'apellido', 'correo', 'password', 'confirm_password'];
-  const EMAIL_REGEX = /^[^\s@]+@(gmail|hotmail|outlook)\.com$/i;
+  const MAX_CHAR_LIMIT = 50;
+  const CAMPOS_CUENTA = ['nombre', 'apellido', 'correo', 'password', 'confirm_password', 'admin_password'];
+  const EMAIL_REGEX = /^[^\s@<>"'`]+@(gmail|hotmail|outlook)\.com$/i;
+  const NOMBRE_REGEX = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]*$/;
 
   window.iniciarReloj('fechaActual', 'horaActual');
+
+  function aviso(titulo, mensaje, tipo = 'warning') {
+    window.mostrarNotificacion({ tipo, titulo, mensaje });
+  }
 
   CAMPOS_CUENTA.forEach((id) => {
     const inputEl = document.getElementById(id);
     if (!inputEl) return;
+    inputEl.setAttribute('maxlength', String(MAX_CHAR_LIMIT));
     inputEl.addEventListener('input', () => {
-      if (inputEl.value.length > MAX_CHAR_LIMIT) {
+      if (inputEl.value.length >= MAX_CHAR_LIMIT) {
         inputEl.value = inputEl.value.slice(0, MAX_CHAR_LIMIT);
-        window.mostrarNotificacion({
-          tipo: 'warning',
-          titulo: 'Límite de caracteres alcanzado',
-          mensaje: 'Límite de caracteres alcanzado'
-        });
+        aviso('Límite de caracteres alcanzado', `Máximo ${MAX_CHAR_LIMIT} caracteres por campo.`);
       }
     });
   });
 
   document.getElementById('btnCrearCuenta').addEventListener('click', async () => {
-    const rawNombre = document.getElementById('nombre').value;
-    const rawApellido = document.getElementById('apellido').value;
-    const rawCorreo = document.getElementById('correo').value;
-    const password = document.getElementById('password').value;
-    const confirmPassword = document.getElementById('confirm_password').value;
+    const valores = {};
+    CAMPOS_CUENTA.forEach((id) => {
+      valores[id] = document.getElementById(id).value;
+    });
 
-    if (
-      rawNombre.length > MAX_CHAR_LIMIT ||
-      rawApellido.length > MAX_CHAR_LIMIT ||
-      rawCorreo.length > MAX_CHAR_LIMIT ||
-      password.length > MAX_CHAR_LIMIT ||
-      confirmPassword.length > MAX_CHAR_LIMIT
-    ) {
-      window.mostrarNotificacion({
-        tipo: 'warning',
-        titulo: 'Límite de caracteres alcanzado',
-        mensaje: 'Límite de caracteres alcanzado'
-      });
+    if (CAMPOS_CUENTA.some((id) => valores[id].length > MAX_CHAR_LIMIT)) {
+      aviso('Límite de caracteres alcanzado', `Máximo ${MAX_CHAR_LIMIT} caracteres por campo.`);
       return;
     }
 
-    const nombre = rawNombre.trim();
-    const apellido = rawApellido.trim();
-    const correo = rawCorreo.trim();
+    const nombre = valores.nombre.trim();
+    const apellido = valores.apellido.trim();
+    const correo = valores.correo.trim();
+    const password = valores.password;
+    const confirmPassword = valores.confirm_password;
+    const adminPassword = valores.admin_password.trim();
 
     if (!nombre || !apellido || !correo || !password || !confirmPassword) {
-      window.mostrarNotificacion('⚠️ Por favor complete todos los campos obligatorios.', true);
+      aviso('Llenar parámetros', 'Por favor complete todos los campos obligatorios.');
+      return;
+    }
+
+    // Se valida primero la coincidencia para mostrar el mensaje exacto.
+    if (password !== confirmPassword) {
+      aviso('Las contraseñas no coinciden', 'La contraseña y su confirmación deben ser iguales.');
+      document.getElementById('confirm_password').focus();
+      return;
+    }
+
+    if (!NOMBRE_REGEX.test(nombre) || !NOMBRE_REGEX.test(apellido)) {
+      aviso('Nombre inválido', 'El nombre y el apellido solo pueden contener letras, espacios, puntos, guiones o apóstrofos.');
       return;
     }
 
     if (!EMAIL_REGEX.test(correo)) {
-      window.mostrarNotificacion({
-        tipo: 'warning',
-        titulo: 'Correo inválido',
-        mensaje: 'Solo se permiten correos terminados en @gmail.com, @hotmail.com o @outlook.com.'
-      });
+      aviso('Correo inválido', 'Solo se permiten correos terminados en @gmail.com, @hotmail.com o @outlook.com.');
       return;
     }
 
-    if (password !== confirmPassword) {
-      window.mostrarNotificacion({
-        tipo: 'warning',
-        titulo: 'Las contraseñas no coinciden',
-        mensaje: 'Las contraseñas no coinciden'
-      });
+    if (!adminPassword) {
+      aviso('Autorización requerida', 'Ingrese la contraseña del administrador para crear la cuenta.', 'auth');
+      document.getElementById('admin_password').focus();
       return;
     }
 
@@ -75,23 +74,20 @@
         apellido,
         correo,
         password,
-        confirmPassword
+        confirmPassword,
+        adminPassword
       });
 
       if (res && res.exito) {
-        window.mostrarNotificacion('✅ ¡Cuenta creada con éxito! Redirigiendo...');
+        aviso('Cuenta creada', '¡Cuenta creada con éxito! Redirigiendo...', 'success');
         setTimeout(() => {
           window.location.href = 'index.html';
         }, 1500);
       } else {
-        window.mostrarNotificacion({
-          tipo: 'warning',
-          titulo: 'Validación',
-          mensaje: (res && res.mensaje) || 'No se pudo crear la cuenta.'
-        });
+        aviso('Validación', (res && res.mensaje) || 'No se pudo crear la cuenta.');
       }
     } catch (err) {
-      window.mostrarNotificacion('❌ Ocurrió un error al guardar en la base de datos.', true);
+      aviso('Error del sistema', 'Ocurrió un error al guardar en la base de datos.', 'error');
     }
   });
 })();

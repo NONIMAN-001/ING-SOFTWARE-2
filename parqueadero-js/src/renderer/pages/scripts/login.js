@@ -87,27 +87,24 @@
         setTimeout(() => {
           window.location.href = 'menu.html';
         }, 1000);
+      } else if (resultadoAuth && resultadoAuth.bloqueado) {
+        // El proceso principal lleva la cuenta: al 5.º intento fallido bloquea 30 segundos.
+        const hasta = Date.now() + (Number(resultadoAuth.restanteMs) || PENALIZACION_MS);
+        localStorage.setItem('loginLockoutUntil', String(hasta));
+        localStorage.removeItem('loginFailedAttempts');
+        window.mostrarNotificacion({
+          tipo: 'auth',
+          titulo: 'Intentos agotados',
+          mensaje: resultadoAuth.mensaje ||
+            `Has alcanzado ${MAX_INTENTOS_FALLIDOS} intentos fallidos. Formulario bloqueado durante 30 segundos.`
+        });
+        iniciarBloqueoLogin(hasta);
       } else {
-        const intentosPrevios = parseInt(localStorage.getItem('loginFailedAttempts') || '0', 10) || 0;
-        const intentosActuales = intentosPrevios + 1;
-        localStorage.setItem('loginFailedAttempts', String(intentosActuales));
-
-        if (intentosActuales > MAX_INTENTOS_FALLIDOS) {
-          const hasta = Date.now() + PENALIZACION_MS;
-          localStorage.setItem('loginLockoutUntil', String(hasta));
-          window.mostrarNotificacion({
-            tipo: 'auth',
-            titulo: 'Intentos agotados',
-            mensaje: 'Has superado el límite de intentos fallidos. Formulario bloqueado durante 30 segundos.'
-          });
-          iniciarBloqueoLogin(hasta);
-        } else {
-          window.mostrarNotificacion({
-            tipo: 'auth',
-            titulo: 'Credenciales inválidas',
-            mensaje: (resultadoAuth && resultadoAuth.mensaje) || 'Usuario o contraseña incorrectos. Verifique sus credenciales.'
-          });
-        }
+        window.mostrarNotificacion({
+          tipo: 'auth',
+          titulo: 'Credenciales inválidas',
+          mensaje: (resultadoAuth && resultadoAuth.mensaje) || 'Usuario o contraseña incorrectos. Verifique sus credenciales.'
+        });
       }
     } catch (err) {
       window.mostrarNotificacion({

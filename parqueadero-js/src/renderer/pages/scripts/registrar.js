@@ -40,13 +40,13 @@
           mensaje: 'El vehículo se registró correctamente.'
         });
 
-        let tarifaTexto = '$1.500 / 15m';
+        let tarifaTexto = '---';
         try {
           const tarifasRes = await window.parkingAPI.tariffs.getAll();
           const t = tarifasRes && tarifasRes.tarifas && tarifasRes.tarifas[tipoVehiculo];
           if (t) {
             if (tipoServicio === 'fraccion' || tipoServicio === 'COMUN') {
-              tarifaTexto = `$${t.fraccion.toLocaleString('es-CO')} / 15m`;
+              tarifaTexto = `$${t.fraccion.toLocaleString('es-CO')} / hora`;
             } else if (tipoServicio === 'dia') {
               tarifaTexto = `$${t.dia.toLocaleString('es-CO')} / Día`;
             } else if (tipoServicio === 'media_mensualidad') {
@@ -60,10 +60,10 @@
         }
 
         const datosTicket = {
-          placa,
+          placa: (resultado.registro && resultado.registro.placa) || placa,
           tipoVehiculo,
-          tipoServicio,
-          entrada: new Date().toISOString(),
+          tipoServicio: (resultado.registro && resultado.registro.tipoServicio) || tipoServicio,
+          entrada: (resultado.registro && resultado.registro.entrada) || new Date().toISOString(),
           nombre,
           cedula,
           telefono,

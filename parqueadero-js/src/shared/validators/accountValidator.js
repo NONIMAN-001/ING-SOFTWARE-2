@@ -1,6 +1,9 @@
 const { MAX_ACCOUNT_FIELD_LENGTH } = require('../constants');
+const { validarNombrePersona } = require('./textValidator');
 
-const ALLOWED_EMAIL_REGEX = /^[^\s@]+@(gmail|hotmail|outlook)\.com$/i;
+const ALLOWED_EMAIL_REGEX = /^[^\s@<>"'`]+@(gmail|hotmail|outlook)\.com$/i;
+const MENSAJE_LIMITE = `Límite de ${MAX_ACCOUNT_FIELD_LENGTH} caracteres alcanzado`;
+const MENSAJE_NO_COINCIDEN = 'Las contraseñas no coinciden';
 
 function validarCorreoPermitido(correo) {
   if (!correo || typeof correo !== 'string') return false;
@@ -13,7 +16,7 @@ function validarLongitudCampos(campos = [], maxLength = MAX_ACCOUNT_FIELD_LENGTH
 
 function validarRegistroCuenta({ nombre, apellido, correo, password, confirmPassword }) {
   if (!validarLongitudCampos([nombre, apellido, correo, password, confirmPassword])) {
-    return { ok: false, mensaje: 'Límite de caracteres alcanzado' };
+    return { ok: false, mensaje: MENSAJE_LIMITE };
   }
 
   const nom = String(nombre || '').trim();
@@ -26,6 +29,17 @@ function validarRegistroCuenta({ nombre, apellido, correo, password, confirmPass
     return { ok: false, mensaje: 'Por favor complete todos los campos obligatorios.' };
   }
 
+  // La coincidencia de contraseñas se valida antes que el resto para que el
+  // usuario reciba el mensaje exacto «Las contraseñas no coinciden».
+  if (pass !== conf) {
+    return { ok: false, mensaje: MENSAJE_NO_COINCIDEN };
+  }
+
+  const vNombre = validarNombrePersona(nom, 'nombre');
+  if (!vNombre.ok) return { ok: false, mensaje: vNombre.mensaje };
+  const vApellido = validarNombrePersona(ape, 'apellido');
+  if (!vApellido.ok) return { ok: false, mensaje: vApellido.mensaje };
+
   if (!validarCorreoPermitido(email)) {
     return {
       ok: false,
@@ -33,15 +47,13 @@ function validarRegistroCuenta({ nombre, apellido, correo, password, confirmPass
     };
   }
 
-  if (pass !== conf) {
-    return { ok: false, mensaje: 'Las contraseñas no coinciden' };
-  }
-
   return { ok: true };
 }
 
 module.exports = {
   ALLOWED_EMAIL_REGEX,
+  MENSAJE_LIMITE,
+  MENSAJE_NO_COINCIDEN,
   validarCorreoPermitido,
   validarLongitudCampos,
   validarRegistroCuenta

@@ -43,7 +43,7 @@ function bootstrapServices() {
   const configRepo = new ConfigRepository(connection);
 
   const authService = new AuthService(userRepo, configRepo);
-  const tariffService = new TariffService(tariffRepo, authService);
+  const tariffService = new TariffService(tariffRepo, authService, configRepo);
   const clientService = new ClientService(clientRepo);
   const vehicleService = new VehicleService(recordRepo, clientRepo, tariffService, clientService);
   const userService = new UserService(userRepo, authService);

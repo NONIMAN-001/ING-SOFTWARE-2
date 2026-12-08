@@ -1,4 +1,16 @@
+const { SERVICE_TYPES, SUBSCRIPTION_DAYS } = require('../../shared/constants');
 const { normalizarPlaca } = require('../../shared/validators/plateValidator');
+const {
+  validarNombrePersona,
+  validarTelefono,
+  validarCedula
+} = require('../../shared/validators/textValidator');
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+function diasVigencia(servicio) {
+  return SUBSCRIPTION_DAYS[servicio] || SUBSCRIPTION_DAYS[SERVICE_TYPES.MENSUALIDAD];
+}
 
 class ClientService {
   constructor(clientRepo) {
@@ -9,34 +21,49 @@ class ClientService {
     return this.clientRepo.findAll();
   }
 
-  registrarCliente(datos) {
-    const { nombre, cedula, telefono, placa, servicio, estado, fechaInicio, fechaVencimiento } = datos || {};
-
+  // Valida los datos personales sin escribir nada en la base de datos.
+  validarDatosCliente(datos) {
+    const { nombre, cedula, telefono } = datos || {};
     if (!nombre || !cedula || !telefono) {
       return { exito: false, mensaje: 'Campos obligatorios incompletos.' };
     }
+    const vNombre = validarNombrePersona(nombre, 'nombre del cliente');
+    if (!vNombre.ok) return { exito: false, mensaje: vNombre.mensaje };
+    const vCedula = validarCedula(cedula);
+    if (!vCedula.ok) return { exito: false, mensaje: vCedula.mensaje };
+    const vTelefono = validarTelefono(telefono);
+    if (!vTelefono.ok) return { exito: false, mensaje: vTelefono.mensaje };
 
-    if (!/^\d+$/.test(String(telefono).trim())) {
-      return { exito: false, mensaje: 'El teléfono debe contener únicamente números.' };
-    }
-
-    const existe = this.clientRepo.findByCedula(cedula);
-    if (existe) {
+    if (this.clientRepo.findByCedula(vCedula.valor)) {
       return { exito: false, mensaje: 'Ya existe un cliente registrado con esta cédula.' };
     }
 
+    return {
+      exito: true,
+      valores: { nombre: vNombre.valor, cedula: vCedula.valor, telefono: vTelefono.valor }
+    };
+  }
+
+  registrarCliente(datos) {
+    const validacion = this.validarDatosCliente(datos);
+    if (!validacion.exito) return validacion;
+
+    const { placa, servicio, estado, fechaInicio, fechaVencimiento } = datos || {};
+    const servicioFinal = servicio || SERVICE_TYPES.MENSUALIDAD;
+    const inicio = fechaInicio ? new Date(fechaInicio) : new Date();
+
     const nuevoCliente = {
       id: Date.now().toString(),
-      nombre: String(nombre).trim(),
-      cedula: String(cedula).trim(),
-      telefono: String(telefono).trim(),
+      ...validacion.valores,
       placa: placa ? normalizarPlaca(placa) : null,
-      servicio: servicio || 'mensualidad',
+      servicio: servicioFinal,
       estado: estado || 'Activo',
       estadoPago: 'Al día',
       mesesPendientes: 0,
-      fechaInicio: fechaInicio || new Date().toISOString(),
-      fechaVencimiento: fechaVencimiento || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      fechaInicio: inicio.toISOString(),
+      // Media mensualidad = 15 días; mensualidad = 30 días.
+      fechaVencimiento: fechaVencimiento ||
+        new Date(inicio.getTime() + diasVigencia(servicioFinal) * DIA_MS).toISOString()
     };
 
     this.clientRepo.create(nuevoCliente);
@@ -50,7 +77,8 @@ class ClientService {
     if (cliente.fechaVencimiento) {
       fVenc = new Date(cliente.fechaVencimiento);
     } else if (cliente.fechaInicio) {
-      fVenc = new Date(new Date(cliente.fechaInicio).getTime() + 30 * 24 * 60 * 60 * 1000);
+      const dias = diasVigencia(cliente.servicio || cliente.tipoSuscripcion);
+      fVenc = new Date(new Date(cliente.fechaInicio).getTime() + dias * DIA_MS);
     } else {
       fVenc = new Date();
     }
@@ -59,7 +87,7 @@ class ClientService {
     const diffMs = fVenc.getTime() - ahora.getTime();
 
     if (diffMs >= 0) {
-      const diasRestantes = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const diasRestantes = Math.ceil(diffMs / DIA_MS);
       return {
         estado: 'Al día',
         alDia: true,
@@ -71,8 +99,9 @@ class ClientService {
       };
     }
 
-    const diasVencido = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60 * 24));
-    const mesesPendientes = Math.max(1, Math.floor(diasVencido / 30) + 1);
+    // 1 a 30 días vencido = 1 mes pendiente; 31 a 60 = 2; y así sucesivamente.
+    const diasVencido = Math.floor(Math.abs(diffMs) / DIA_MS);
+    const mesesPendientes = Math.max(1, Math.ceil(diasVencido / 30));
     return {
       estado: 'Pendiente',
       alDia: false,

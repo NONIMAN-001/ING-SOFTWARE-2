@@ -49,7 +49,7 @@
         </div>
         <div>
           <div class="tarifas-info-title">Reglas de liquidación y tiempos de gracia</div>
-          <div class="tarifas-info-desc">La fracción mínima se cobra por lapsos de 15 minutos con una tolerancia de 6 minutos de gracia. Al llegar al minuto 7 se computa la siguiente fracción completa.</div>
+          <div class="tarifas-info-desc" id="textoReglaTolerancia">La fracción se cobra por hora. Durante los primeros 6 minutos de prórroga el cobro es $0; pasada la prórroga de cada hora se computa la siguiente fracción completa.</div>
         </div>
       </div>
 
@@ -80,11 +80,11 @@
             <div class="rate-field-group">
               <div class="rate-label-row">
                 <label for="carroFraccion">Fracción de tiempo</label>
-                <span class="rate-duration-badge">Cada 15 min</span>
+                <span class="rate-duration-badge">Cada hora</span>
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="carroFraccion" class="currency-input" placeholder="1500">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="carroFraccion" class="currency-input tarifa-input" placeholder="1500">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -96,7 +96,7 @@
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="carroDia" class="currency-input" placeholder="15000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="carroDia" class="currency-input tarifa-input" placeholder="15000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -108,7 +108,7 @@
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="carroMedia" class="currency-input" placeholder="80000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="carroMedia" class="currency-input tarifa-input" placeholder="80000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -120,7 +120,7 @@
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="carroMensualidad" class="currency-input" placeholder="150000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="carroMensualidad" class="currency-input tarifa-input" placeholder="150000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -154,11 +154,11 @@
             <div class="rate-field-group">
               <div class="rate-label-row">
                 <label for="motoFraccion">Fracción de tiempo</label>
-                <span class="rate-duration-badge">Cada 15 min</span>
+                <span class="rate-duration-badge">Cada hora</span>
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="motoFraccion" class="currency-input" placeholder="1000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="motoFraccion" class="currency-input tarifa-input" placeholder="1000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -170,7 +170,7 @@
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="motoDia" class="currency-input" placeholder="10000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="motoDia" class="currency-input tarifa-input" placeholder="10000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -182,7 +182,7 @@
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="motoMedia" class="currency-input" placeholder="50000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="motoMedia" class="currency-input tarifa-input" placeholder="50000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -194,7 +194,7 @@
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="motoMensualidad" class="currency-input" placeholder="90000">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" id="motoMensualidad" class="currency-input tarifa-input" placeholder="90000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -202,6 +202,18 @@
           </div>
         </div>
 
+      </div>
+
+      <!-- Tiempo de prórroga (gracia) configurable -->
+      <div class="tolerance-card">
+        <div class="tolerance-card-text">
+          <h4>Tiempo de prórroga</h4>
+          <p>Minutos de gracia tras el ingreso en los que no se cobra (fracción y día). También es la tolerancia antes de cobrar la siguiente hora.</p>
+        </div>
+        <div class="tolerance-input-box">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" id="toleranciaMinutos" class="currency-input tolerance-input" placeholder="6">
+          <span class="currency-suffix">min</span>
+        </div>
       </div>
 
       <!-- Barra de Autorización Moderna -->
