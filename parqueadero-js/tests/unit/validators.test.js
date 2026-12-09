@@ -1,27 +1,42 @@
 const { normalizarPlaca, validarPlaca } = require('../../src/shared/validators/plateValidator');
 const { validarTarifa } = require('../../src/shared/validators/tariffValidator');
-const { validarRegistroCuenta, validarCorreoPermitido } = require('../../src/shared/validators/accountValidator');
+const {
+  validarRegistroCuenta,
+  validarCorreoPermitido,
+  validarConfirmacionContrasenas
+} = require('../../src/shared/validators/accountValidator');
+const { validarTextoSeguro, escaparHtml } = require('../../src/shared/validators/textValidator');
 
 describe('Validadores Compartidos - v2.0', () => {
-  test('normalizarPlaca elimina espacios, guiones y convierte a mayúsculas', () => {
-    expect(normalizarPlaca(' abc-123 ')).toBe('ABC123');
-    expect(normalizarPlaca('  xyz-98e ')).toBe('XYZ98E');
+  test('D-01 (Ronda 2): normalizarPlaca recorta extremos y convierte a mayúsculas sin borrar guiones/espacios internos', () => {
+    expect(normalizarPlaca(' abc123 ')).toBe('ABC123');
+    expect(normalizarPlaca('  xyz98e ')).toBe('XYZ98E');
     expect(normalizarPlaca('')).toBe('');
   });
 
-  test('validarPlaca acepta formatos válidos y rechaza inválidos', () => {
+  test('D-01 (Ronda 2): validarPlaca acepta 1..10 alfanuméricos sin espacios ni símbolos', () => {
+    expect(validarPlaca('A')).toBe(true);
     expect(validarPlaca('ABC123')).toBe(true);
-    expect(validarPlaca('XYZ98E')).toBe(true);
+    expect(validarPlaca('AAA99A')).toBe(true);
+    expect(validarPlaca('123ABC')).toBe(true);
+    expect(validarPlaca('A1B2C3')).toBe(true);
+    expect(validarPlaca('ABCDEFGHIJ')).toBe(true);
+    expect(validarPlaca('1234567890')).toBe(true);
+    expect(validarPlaca('ABCDEFGHIJK')).toBe(false);
+    expect(validarPlaca('ABC-123')).toBe(false);
+    expect(validarPlaca('ABC 123')).toBe(false);
+    expect(validarPlaca('ABC@123')).toBe(false);
     expect(validarPlaca('')).toBe(false);
-    expect(validarPlaca('AB')).toBe(false);
-    expect(validarPlaca('@@#123')).toBe(false);
   });
 
-  test('validarTarifa rechaza 0, negativos y no numéricos; acepta positivos', () => {
+  test('D-06: validarTarifa rechaza 0, negativos, texto, Infinity, NaN y decimales; acepta enteros positivos', () => {
     expect(validarTarifa(0)).toBe(false);
     expect(validarTarifa(-500)).toBe(false);
     expect(validarTarifa('abc')).toBe(false);
     expect(validarTarifa('')).toBe(false);
+    expect(validarTarifa(Infinity)).toBe(false);
+    expect(validarTarifa(NaN)).toBe(false);
+    expect(validarTarifa(3000.5)).toBe(false);
     expect(validarTarifa(3000)).toBe(true);
   });
 
@@ -33,43 +48,60 @@ describe('Validadores Compartidos - v2.0', () => {
     expect(validarCorreoPermitido('sin-arroba')).toBe(false);
   });
 
-  test('validarRegistroCuenta valida vacíos, límite 100 chars, dominio y coincidencia', () => {
-    const vacio = validarRegistroCuenta({
-      nombre: 'Ana',
+  test('D-02: validarConfirmacionContrasenas devuelve mensajes exactos para vacíos y diferencia', () => {
+    expect(validarConfirmacionContrasenas('', '')).toEqual({
+      ok: false,
+      mensaje: 'La contraseña es obligatoria.'
+    });
+    expect(validarConfirmacionContrasenas('', '123')).toEqual({
+      ok: false,
+      mensaje: 'Debe ingresar una contraseña.'
+    });
+    expect(validarConfirmacionContrasenas('123', '')).toEqual({
+      ok: false,
+      mensaje: 'Debe confirmar la contraseña.'
+    });
+    expect(validarConfirmacionContrasenas('123', '456')).toEqual({
+      ok: false,
+      mensaje: 'Las contraseñas no coinciden'
+    });
+    expect(validarConfirmacionContrasenas('123', '123')).toEqual({ ok: true });
+  });
+
+  test('D-03: validarRegistroCuenta aplica límite exacto de 50 caracteres (49, 50, 51) sin limitar contraseñas', () => {
+    const ok49 = validarRegistroCuenta({
+      nombre: 'A'.repeat(49),
       apellido: 'Perez',
       correo: 'ana@gmail.com',
-      password: '123',
-      confirmPassword: ''
+      password: 'P'.repeat(60),
+      confirmPassword: 'P'.repeat(60)
     });
-    expect(vacio.ok).toBe(false);
+    expect(ok49.ok).toBe(true);
 
-    const largo = validarRegistroCuenta({
-      nombre: 'A'.repeat(101),
+    const ok50 = validarRegistroCuenta({
+      nombre: 'A'.repeat(50),
       apellido: 'Perez',
       correo: 'ana@gmail.com',
       password: '123',
       confirmPassword: '123'
     });
-    expect(largo.ok).toBe(false);
-    expect(largo.mensaje).toBe('Límite de caracteres alcanzado');
+    expect(ok50.ok).toBe(true);
 
-    const distinto = validarRegistroCuenta({
-      nombre: 'Ana',
+    const fail51 = validarRegistroCuenta({
+      nombre: 'A'.repeat(51),
       apellido: 'Perez',
       correo: 'ana@gmail.com',
       password: '123',
-      confirmPassword: '456'
-    });
-    expect(distinto.ok).toBe(false);
-    expect(distinto.mensaje).toBe('Las contraseñas no coinciden');
-
-    const valido = validarRegistroCuenta({
-      nombre: 'Ana',
-      apellido: 'Perez',
-      correo: 'ana@outlook.com',
-      password: '123',
       confirmPassword: '123'
     });
-    expect(valido.ok).toBe(true);
+    expect(fail51.ok).toBe(false);
+    expect(fail51.mensaje).toContain('50');
+  });
+
+  test('D-05: validarTextoSeguro rechaza HTML/JS y escaparHtml neutraliza etiquetas', () => {
+    const xss = "<script>alert('hackeado')</script>";
+    expect(validarTextoSeguro(xss, 'El nombre').ok).toBe(false);
+    expect(validarTextoSeguro('Juan Pérez', 'El nombre').ok).toBe(true);
+    expect(escaparHtml(xss)).toBe('&lt;script&gt;alert(&#39;hackeado&#39;)&lt;/script&gt;');
   });
 });

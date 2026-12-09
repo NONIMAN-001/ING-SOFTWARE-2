@@ -1,54 +1,62 @@
 (function () {
-  const MAX_CHAR_LIMIT = 100;
-  const CAMPOS_CUENTA = ['nombre', 'apellido', 'correo', 'password', 'confirm_password'];
+  const MAX_PERSONAL_LIMIT = 50;
+  const CAMPOS_TEXTO_LIMITE = [
+    { id: 'nombre', label: 'El nombre' },
+    { id: 'apellido', label: 'El apellido' },
+    { id: 'correo', label: 'El correo' }
+  ];
   const EMAIL_REGEX = /^[^\s@]+@(gmail|hotmail|outlook)\.com$/i;
+  const HTML_REGEX = /<[^>]*>|[<>]|javascript\s*:|on\w+\s*=/i;
 
   window.iniciarReloj('fechaActual', 'horaActual');
 
-  CAMPOS_CUENTA.forEach((id) => {
+  // D-03: Bloquear visualmente en el campo al superar 50 caracteres y avisar sin truncar silenciosamente
+  CAMPOS_TEXTO_LIMITE.forEach(({ id, label }) => {
     const inputEl = document.getElementById(id);
     if (!inputEl) return;
+    inputEl.setAttribute('maxlength', String(MAX_PERSONAL_LIMIT));
     inputEl.addEventListener('input', () => {
-      if (inputEl.value.length > MAX_CHAR_LIMIT) {
-        inputEl.value = inputEl.value.slice(0, MAX_CHAR_LIMIT);
+      if (inputEl.value.length > MAX_PERSONAL_LIMIT) {
         window.mostrarNotificacion({
           tipo: 'warning',
           titulo: 'Límite de caracteres alcanzado',
-          mensaje: 'Límite de caracteres alcanzado'
+          mensaje: `${label} no puede superar los ${MAX_PERSONAL_LIMIT} caracteres.`
         });
       }
     });
   });
 
   document.getElementById('btnCrearCuenta').addEventListener('click', async () => {
-    const rawNombre = document.getElementById('nombre').value;
-    const rawApellido = document.getElementById('apellido').value;
-    const rawCorreo = document.getElementById('correo').value;
+    const nombre = document.getElementById('nombre').value.trim();
+    const apellido = document.getElementById('apellido').value.trim();
+    const correo = document.getElementById('correo').value.trim();
     const password = document.getElementById('password').value;
     const confirmPassword = document.getElementById('confirm_password').value;
+    const adminPasswordEl = document.getElementById('admin_password');
+    const adminPassword = adminPasswordEl ? adminPasswordEl.value.trim() : '';
 
-    if (
-      rawNombre.length > MAX_CHAR_LIMIT ||
-      rawApellido.length > MAX_CHAR_LIMIT ||
-      rawCorreo.length > MAX_CHAR_LIMIT ||
-      password.length > MAX_CHAR_LIMIT ||
-      confirmPassword.length > MAX_CHAR_LIMIT
-    ) {
-      window.mostrarNotificacion({
-        tipo: 'warning',
-        titulo: 'Límite de caracteres alcanzado',
-        mensaje: 'Límite de caracteres alcanzado'
-      });
+    if (!nombre || !apellido || !correo) {
+      window.mostrarNotificacion('⚠️ Por favor complete todos los campos obligatorios.', true);
       return;
     }
 
-    const nombre = rawNombre.trim();
-    const apellido = rawApellido.trim();
-    const correo = rawCorreo.trim();
-
-    if (!nombre || !apellido || !correo || !password || !confirmPassword) {
-      window.mostrarNotificacion('⚠️ Por favor complete todos los campos obligatorios.', true);
-      return;
+    for (const [label, val] of [['El nombre', nombre], ['El apellido', apellido], ['El correo', correo]]) {
+      if (HTML_REGEX.test(val)) {
+        window.mostrarNotificacion({
+          tipo: 'error',
+          titulo: 'Contenido no permitido',
+          mensaje: `${label} no puede contener etiquetas HTML ni código ejecutable.`
+        });
+        return;
+      }
+      if (val.length > MAX_PERSONAL_LIMIT) {
+        window.mostrarNotificacion({
+          tipo: 'warning',
+          titulo: 'Límite de caracteres alcanzado',
+          mensaje: `${label} no puede superar los ${MAX_PERSONAL_LIMIT} caracteres.`
+        });
+        return;
+      }
     }
 
     if (!EMAIL_REGEX.test(correo)) {
@@ -60,6 +68,31 @@
       return;
     }
 
+    // D-02: Mensajes exactos de confirmación de contraseña
+    if (!password && !confirmPassword) {
+      window.mostrarNotificacion({
+        tipo: 'warning',
+        titulo: 'Contraseña obligatoria',
+        mensaje: 'La contraseña es obligatoria.'
+      });
+      return;
+    }
+    if (!password) {
+      window.mostrarNotificacion({
+        tipo: 'warning',
+        titulo: 'Falta contraseña',
+        mensaje: 'Debe ingresar una contraseña.'
+      });
+      return;
+    }
+    if (!confirmPassword) {
+      window.mostrarNotificacion({
+        tipo: 'warning',
+        titulo: 'Confirmación requerida',
+        mensaje: 'Debe confirmar la contraseña.'
+      });
+      return;
+    }
     if (password !== confirmPassword) {
       window.mostrarNotificacion({
         tipo: 'warning',
@@ -69,13 +102,25 @@
       return;
     }
 
+    // DF-02: Validar presencia de Contraseña del administrador
+    if (!adminPassword) {
+      window.mostrarNotificacion({
+        tipo: 'auth',
+        titulo: 'Autorización requerida',
+        mensaje: 'Debe ingresar la contraseña del administrador para crear la cuenta.'
+      });
+      if (adminPasswordEl) adminPasswordEl.focus();
+      return;
+    }
+
     try {
       const res = await window.parkingAPI.users.registerPublic({
         nombre,
         apellido,
         correo,
         password,
-        confirmPassword
+        confirmPassword,
+        adminPassword
       });
 
       if (res && res.exito) {

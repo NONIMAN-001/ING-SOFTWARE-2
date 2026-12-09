@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none';">
   <title>Crear cuenta - Parking La Primera</title>
   <link rel="stylesheet" href="../styles/crear-cuenta.css">
   <link rel="stylesheet" href="../styles/notifications.css">
@@ -61,6 +62,11 @@
                 <label for="confirm_password">Confirmar contraseña</label>
                 <input type="password" id="confirm_password" class="input-control custom-input" placeholder="Repita su contraseña">
               </div>
+            </div>
+
+            <div class="input-group">
+              <label for="admin_password">Contraseña del administrador</label>
+              <input type="password" id="admin_password" class="input-control custom-input" placeholder="Ingrese la contraseña del administrador para autorizar" required>
             </div>
 
             <!-- Alerta informativa -->

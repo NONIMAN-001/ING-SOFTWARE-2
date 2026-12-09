@@ -10,7 +10,7 @@ class ClosureRepository {
       : (Array.isArray(db.gananciasFinalesDia) ? db.gananciasFinalesDia : []);
   }
 
-  addClosureAndClearRecords(closure, gananciaTotal) {
+  addClosureAndClearRecords(closure, gananciaTotal, shouldDeleteFn = null) {
     const db = this.connection.read();
     if (!Array.isArray(db.cierresDiarios)) db.cierresDiarios = [];
     if (!Array.isArray(db.gananciasFinalesDia)) db.gananciasFinalesDia = [];
@@ -19,10 +19,19 @@ class ClosureRepository {
     db.cierresDiarios.push(closure);
     db.gananciasFinalesDia.push(closure);
     db.ultimaGananciaFinal = gananciaTotal;
-    db.registros = [];
+
+    if (typeof shouldDeleteFn === 'function') {
+      db.registros = (db.registros || []).filter((r) => !shouldDeleteFn(r));
+    } else {
+      db.registros = [];
+    }
 
     const saved = this.connection.write(db);
-    return { saved, clientesCount: Array.isArray(db.clientes) ? db.clientes.length : 0 };
+    return {
+      saved,
+      clientesCount: Array.isArray(db.clientes) ? db.clientes.length : 0,
+      registrosRestantes: Array.isArray(db.registros) ? db.registros.length : 0
+    };
   }
 
   saveMonthlyReport(registroInforme) {

@@ -1,6 +1,4 @@
 (function () {
-  const MAX_INTENTOS_FALLIDOS = 5;
-  const PENALIZACION_MS = 30000;
   let lockoutTimer = null;
 
   window.iniciarReloj('fechaActual', 'horaActual');
@@ -31,8 +29,6 @@
       if (restanteMs <= 0) {
         clearInterval(lockoutTimer);
         lockoutTimer = null;
-        localStorage.removeItem('loginLockoutUntil');
-        localStorage.removeItem('loginFailedAttempts');
         setFormularioBloqueado(false);
         return;
       }
@@ -43,26 +39,20 @@
     lockoutTimer = setInterval(actualizarContador, 250);
   }
 
-  // Verificar bloqueo persistente al cargar
-  const hastaStr = localStorage.getItem('loginLockoutUntil');
-  if (hastaStr) {
-    const hasta = Number(hastaStr);
-    if (!Number.isNaN(hasta) && Date.now() < hasta) {
-      iniciarBloqueoLogin(hasta);
-    } else {
-      localStorage.removeItem('loginLockoutUntil');
-      localStorage.removeItem('loginFailedAttempts');
+  // Consultar bloqueo persistente en el proceso principal al cargar (no depende solo del renderer)
+  (async function sincronizarBloqueoInicial() {
+    try {
+      const estado = await window.parkingAPI.auth.getLoginLockoutStatus();
+      if (estado && estado.bloqueado && estado.lockedUntil) {
+        iniciarBloqueoLogin(estado.lockedUntil);
+      }
+    } catch (e) {
+      // Ignorar si no está disponible
     }
-  }
+  })();
 
   document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-
-    const lockStr = localStorage.getItem('loginLockoutUntil');
-    if (lockStr && Date.now() < Number(lockStr)) {
-      iniciarBloqueoLogin(Number(lockStr));
-      return;
-    }
 
     const usuarioInput = document.getElementById('usuario').value.trim();
     const passwordInput = document.getElementById('password').value.trim();
@@ -71,8 +61,6 @@
       const resultadoAuth = await window.parkingAPI.auth.login(usuarioInput, passwordInput);
 
       if (resultadoAuth && resultadoAuth.ok) {
-        localStorage.removeItem('loginFailedAttempts');
-        localStorage.removeItem('loginLockoutUntil');
         const usuarioSesion = {
           usuario: resultadoAuth.usuario,
           nombre: resultadoAuth.nombre,
@@ -87,27 +75,19 @@
         setTimeout(() => {
           window.location.href = 'menu.html';
         }, 1000);
+      } else if (resultadoAuth && resultadoAuth.bloqueado && resultadoAuth.lockedUntil) {
+        window.mostrarNotificacion({
+          tipo: 'auth',
+          titulo: 'Límite de intentos alcanzado',
+          mensaje: resultadoAuth.mensaje || 'Has alcanzado 5 intentos fallidos. Formulario bloqueado por 30 segundos.'
+        });
+        iniciarBloqueoLogin(resultadoAuth.lockedUntil);
       } else {
-        const intentosPrevios = parseInt(localStorage.getItem('loginFailedAttempts') || '0', 10) || 0;
-        const intentosActuales = intentosPrevios + 1;
-        localStorage.setItem('loginFailedAttempts', String(intentosActuales));
-
-        if (intentosActuales > MAX_INTENTOS_FALLIDOS) {
-          const hasta = Date.now() + PENALIZACION_MS;
-          localStorage.setItem('loginLockoutUntil', String(hasta));
-          window.mostrarNotificacion({
-            tipo: 'auth',
-            titulo: 'Intentos agotados',
-            mensaje: 'Has superado el límite de intentos fallidos. Formulario bloqueado durante 30 segundos.'
-          });
-          iniciarBloqueoLogin(hasta);
-        } else {
-          window.mostrarNotificacion({
-            tipo: 'auth',
-            titulo: 'Credenciales inválidas',
-            mensaje: (resultadoAuth && resultadoAuth.mensaje) || 'Usuario o contraseña incorrectos. Verifique sus credenciales.'
-          });
-        }
+        window.mostrarNotificacion({
+          tipo: 'auth',
+          titulo: 'Credenciales inválidas',
+          mensaje: (resultadoAuth && resultadoAuth.mensaje) || 'Usuario o contraseña incorrectos. Verifique sus credenciales.'
+        });
       }
     } catch (err) {
       window.mostrarNotificacion({

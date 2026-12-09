@@ -6,7 +6,7 @@ const APP_NAME = 'parqueadero-js';
 const APP_TITLE = 'Parking La Primera - Sistema de Gestión';
 const DB_FILENAME = 'db.json';
 const KEY_FILENAME = 'db.key';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 function resolveUserDataDir(electronApp = null) {
   if (process.env.PARKING_USER_DATA_DIR) {

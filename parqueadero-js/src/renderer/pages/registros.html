@@ -2,9 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none';">
   <title>Registros - Parking La Primera</title>
   <link rel="stylesheet" href="../styles/registros.css">
   <link rel="stylesheet" href="../styles/notifications.css">
+  <link rel="stylesheet" href="../styles/tickets.css">
 </head>
 <body>
 
@@ -295,7 +297,9 @@
   </div>
 
 
-<script src="../components/notifications.js"></script>
+  <script src="../components/notifications.js"></script>
+  <script src="../components/tickets.js"></script>
+  <script src="../components/printer.js"></script>
   <script src="../components/clock.js"></script>
   <script src="scripts/registros.js"></script>
 </body>

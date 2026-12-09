@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none';">
   <title>Tarifas - Parking La Primera</title>
   <link rel="stylesheet" href="../styles/tarifas.css">
   <link rel="stylesheet" href="../styles/notifications.css">
@@ -79,12 +80,48 @@
             
             <div class="rate-field-group">
               <div class="rate-label-row">
-                <label for="carroFraccion">Fracción de tiempo</label>
-                <span class="rate-duration-badge">Cada 15 min</span>
+                <label for="carroFraccion15">Fracción 15 minutos</label>
+                <span class="rate-duration-badge">0 - 15 min</span>
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="carroFraccion" class="currency-input" placeholder="1500">
+                <input type="number" id="carroFraccion15" class="currency-input" placeholder="1500">
+                <span class="currency-suffix">COP</span>
+              </div>
+            </div>
+
+            <div class="rate-field-group">
+              <div class="rate-label-row">
+                <label for="carroFraccion30">Fracción 30 minutos</label>
+                <span class="rate-duration-badge">16 - 30 min</span>
+              </div>
+              <div class="currency-input-box">
+                <span class="currency-symbol">$</span>
+                <input type="number" id="carroFraccion30" class="currency-input" placeholder="2000">
+                <span class="currency-suffix">COP</span>
+              </div>
+            </div>
+
+            <div class="rate-field-group">
+              <div class="rate-label-row">
+                <label for="carroFraccion45">Fracción 45 minutos</label>
+                <span class="rate-duration-badge">31 - 45 min</span>
+              </div>
+              <div class="currency-input-box">
+                <span class="currency-symbol">$</span>
+                <input type="number" id="carroFraccion45" class="currency-input" placeholder="2500">
+                <span class="currency-suffix">COP</span>
+              </div>
+            </div>
+
+            <div class="rate-field-group">
+              <div class="rate-label-row">
+                <label for="carroFraccion60">Fracción 60 minutos</label>
+                <span class="rate-duration-badge">46 - 60 min</span>
+              </div>
+              <div class="currency-input-box">
+                <span class="currency-symbol">$</span>
+                <input type="number" id="carroFraccion60" class="currency-input" placeholder="3000">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -153,12 +190,48 @@
             
             <div class="rate-field-group">
               <div class="rate-label-row">
-                <label for="motoFraccion">Fracción de tiempo</label>
-                <span class="rate-duration-badge">Cada 15 min</span>
+                <label for="motoFraccion15">Fracción 15 minutos</label>
+                <span class="rate-duration-badge">0 - 15 min</span>
               </div>
               <div class="currency-input-box">
                 <span class="currency-symbol">$</span>
-                <input type="number" id="motoFraccion" class="currency-input" placeholder="1000">
+                <input type="number" id="motoFraccion15" class="currency-input" placeholder="1000">
+                <span class="currency-suffix">COP</span>
+              </div>
+            </div>
+
+            <div class="rate-field-group">
+              <div class="rate-label-row">
+                <label for="motoFraccion30">Fracción 30 minutos</label>
+                <span class="rate-duration-badge">16 - 30 min</span>
+              </div>
+              <div class="currency-input-box">
+                <span class="currency-symbol">$</span>
+                <input type="number" id="motoFraccion30" class="currency-input" placeholder="1200">
+                <span class="currency-suffix">COP</span>
+              </div>
+            </div>
+
+            <div class="rate-field-group">
+              <div class="rate-label-row">
+                <label for="motoFraccion45">Fracción 45 minutos</label>
+                <span class="rate-duration-badge">31 - 45 min</span>
+              </div>
+              <div class="currency-input-box">
+                <span class="currency-symbol">$</span>
+                <input type="number" id="motoFraccion45" class="currency-input" placeholder="1400">
+                <span class="currency-suffix">COP</span>
+              </div>
+            </div>
+
+            <div class="rate-field-group">
+              <div class="rate-label-row">
+                <label for="motoFraccion60">Fracción 60 minutos</label>
+                <span class="rate-duration-badge">46 - 60 min</span>
+              </div>
+              <div class="currency-input-box">
+                <span class="currency-symbol">$</span>
+                <input type="number" id="motoFraccion60" class="currency-input" placeholder="1500">
                 <span class="currency-suffix">COP</span>
               </div>
             </div>
@@ -202,6 +275,28 @@
           </div>
         </div>
 
+      </div>
+
+      <!-- Configuración de Tiempo de Gracia (DF-03) -->
+      <div class="modern-auth-card" style="margin-bottom: 18px;">
+        <div class="auth-card-left">
+          <div class="auth-lock-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </div>
+          <div class="auth-text">
+            <h4>Tiempo de gracia inicial</h4>
+            <p>Minutos de tolerancia antes de iniciar el cobro (0 a 59 minutos).</p>
+          </div>
+        </div>
+        <div class="auth-card-right">
+          <div class="currency-input-box" style="min-width: 190px;">
+            <input type="text" inputmode="numeric" id="tiempoGracia" class="currency-input" placeholder="6" value="6">
+            <span class="currency-suffix">MIN</span>
+          </div>
+        </div>
       </div>
 
       <!-- Barra de Autorización Moderna -->

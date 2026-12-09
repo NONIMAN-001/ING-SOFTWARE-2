@@ -83,7 +83,7 @@ class VehicleService {
     }
 
     const ahora = new Date();
-    const diffMinutos = Math.max(1, calcularDiferenciaMinutos(registroActivo.entrada, ahora));
+    const diffMinutos = calcularDiferenciaMinutos(registroActivo.entrada, ahora);
     const tarifas = this.tariffService.obtenerTarifas();
 
     let cobroPreview = this.tariffService.calcularTarifa(

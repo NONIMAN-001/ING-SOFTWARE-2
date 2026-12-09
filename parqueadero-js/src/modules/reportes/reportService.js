@@ -1,4 +1,6 @@
 const { SERVICE_TYPES } = require('../../shared/constants');
+const { normalizarPlaca, validarPlaca } = require('../../shared/validators/plateValidator');
+const { validarTextoSeguro } = require('../../shared/validators/textValidator');
 
 class ReportService {
   constructor(recordRepo, clientRepo, closureRepo, tariffService, clientService, authService) {
@@ -13,6 +15,92 @@ class ReportService {
   obtenerIngresosDia() {
     const registros = this.recordRepo.findAll();
     return registros.reduce((acc, r) => (r.salida ? acc + (Number(r.cobro) || 0) : acc), 0);
+  }
+
+  // DF-05: Resumen estructurado para ticket de ganancias del día sin doble conteo
+  obtenerResumenTicketGanancias() {
+    const registros = this.recordRepo.findAll();
+    const clientes = this.clientRepo.findAll();
+    const tarifas = this.tariffService.obtenerTarifas();
+
+    let normalCantidad = 0;
+    let normalGanancias = 0;
+    let diaCantidad = 0;
+    let diaGanancias = 0;
+    let mensualidadCantidad = 0;
+    let mensualidadGanancias = 0;
+    let mediaMensualidadCantidad = 0;
+    let mediaMensualidadGanancias = 0;
+
+    const placasMensualidadContadas = new Set();
+
+    registros.forEach((r) => {
+      if (!r) return;
+      const serv = String(r.tipoServicio || '').toLowerCase();
+      const estaCobrado = Boolean(r.salida) && r.estado === 'Salida' && Number(r.cobro) >= 0;
+
+      if (serv === SERVICE_TYPES.FRACCION || serv === 'comun') {
+        if (estaCobrado) {
+          normalCantidad += 1;
+          normalGanancias += Number(r.cobro) || 0;
+        }
+      } else if (serv === SERVICE_TYPES.DIA) {
+        if (estaCobrado) {
+          diaCantidad += 1;
+          diaGanancias += Number(r.cobro) || 0;
+        }
+      } else if (serv === SERVICE_TYPES.MENSUALIDAD) {
+        if (r.placa) placasMensualidadContadas.add(r.placa);
+        mensualidadCantidad += 1;
+        mensualidadGanancias += Number(r.cobro) || 0;
+      } else if (serv === SERVICE_TYPES.MEDIA_MENSUALIDAD) {
+        if (r.placa) placasMensualidadContadas.add(r.placa);
+        mediaMensualidadCantidad += 1;
+        mediaMensualidadGanancias += Number(r.cobro) || 0;
+      }
+    });
+
+    // Incluir clientes frecuentes activos que no se hayan contabilizado ya en registros
+    clientes.forEach((c) => {
+      if (!c || (c.estado && c.estado !== 'Activo')) return;
+      if (c.placa && placasMensualidadContadas.has(c.placa)) return;
+      if (c.placa) placasMensualidadContadas.add(c.placa);
+
+      const serv = String(c.servicio || c.tipoSuscripcion || 'mensualidad').toLowerCase();
+      const tarifasCarro = (tarifas && (tarifas.CARRO || tarifas.carro)) || {};
+      if (serv.includes('media')) {
+        mediaMensualidadCantidad += 1;
+        mediaMensualidadGanancias += Number(tarifasCarro.media_mensualidad) || 0;
+      } else {
+        mensualidadCantidad += 1;
+        mensualidadGanancias += Number(tarifasCarro.mensualidad) || 0;
+      }
+    });
+
+    const totalVehiculos =
+      normalCantidad + diaCantidad + mensualidadCantidad + mediaMensualidadCantidad;
+    const totalGanancias =
+      normalGanancias + diaGanancias + mensualidadGanancias + mediaMensualidadGanancias;
+
+    const ahora = new Date();
+    return {
+      parqueadero: {
+        nombre: 'PARKING LA PRIMERA',
+        subtitulo: 'Informe Diario de Ganancias',
+        fecha: ahora.toLocaleDateString('es-CO'),
+        hora: ahora.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true })
+      },
+      modalidades: {
+        normal: { cantidad: normalCantidad, ganancias: normalGanancias },
+        dia: { cantidad: diaCantidad, ganancias: diaGanancias },
+        mensualidad: { cantidad: mensualidadCantidad, ganancias: mensualidadGanancias },
+        mediaMensualidad: { cantidad: mediaMensualidadCantidad, ganancias: mediaMensualidadGanancias }
+      },
+      resumen: {
+        totalVehiculos,
+        totalGanancias
+      }
+    };
   }
 
   obtenerHistorialRegistros(tipo = 'tipo1') {
@@ -41,7 +129,19 @@ class ReportService {
     if (!this.authService.verificarPasswordAdmin(adminPassword)) {
       return { exito: false, mensaje: 'Contraseña incorrecta.' };
     }
-    const ok = this.recordRepo.updateById(id, datos);
+    const payload = { ...datos };
+    if (payload.placa !== undefined) {
+      const placaNorm = normalizarPlaca(payload.placa);
+      if (!validarPlaca(placaNorm)) {
+        return { exito: false, mensaje: 'La placa debe tener al menos 3 letras y 3 números en formato válido.' };
+      }
+      payload.placa = placaNorm;
+    }
+    if (payload.nombreCliente) {
+      const seg = validarTextoSeguro(payload.nombreCliente, 'El nombre del cliente');
+      if (!seg.ok) return { exito: false, mensaje: seg.mensaje };
+    }
+    const ok = this.recordRepo.updateById(id, payload);
     return ok
       ? { exito: true, mensaje: 'Registro actualizado con éxito.' }
       : { exito: false, mensaje: 'No se encontró el registro a editar.' };
@@ -57,12 +157,25 @@ class ReportService {
       : { exito: false, mensaje: 'No se encontró el registro a eliminar.' };
   }
 
+  esRegistroLimpiable(r) {
+    if (!r || typeof r !== 'object') return false;
+    const serv = String(r.tipoServicio || '').toLowerCase();
+    const esModalidadNormalODia =
+      serv === SERVICE_TYPES.FRACCION || serv === SERVICE_TYPES.DIA || serv === 'comun';
+    const estaFinalizado = Boolean(r.salida) && r.estado === 'Salida';
+    const fueCobrado =
+      r.cobro !== undefined && r.cobro !== null && r.cobro !== '' && Number.isFinite(Number(r.cobro));
+    return esModalidadNormalODia && estaFinalizado && fueCobrado;
+  }
+
   vaciarRegistrosDia(adminPassword) {
     if (!this.authService.verificarPasswordAdmin(adminPassword)) {
       return { exito: false, mensaje: 'Contraseña incorrecta. No tiene permisos para vaciar los registros.' };
     }
 
     const registros = this.recordRepo.findAll();
+    const registrosLimpiables = registros.filter((r) => this.esRegistroLimpiable(r));
+
     const ahora = new Date();
     const fechaStr = ahora.toISOString().split('T')[0];
     const diaTexto = ahora.toLocaleDateString('es-CO', {
@@ -72,13 +185,11 @@ class ReportService {
       day: '2-digit'
     });
 
-    const totalVehiculos = registros.length;
+    const totalVehiculos = registrosLimpiables.length;
     let gananciaTotal = 0;
-    let vehiculosCobrados = 0;
 
-    registros.forEach((r) => {
+    registrosLimpiables.forEach((r) => {
       gananciaTotal += Number(r.cobro) || 0;
-      if (r.salida) vehiculosCobrados++;
     });
 
     const nuevoCierre = {
@@ -87,12 +198,16 @@ class ReportService {
       dia: diaTexto,
       timestamp: ahora.toISOString(),
       cantidadVehiculos: totalVehiculos,
-      vehiculosCobrados,
+      vehiculosCobrados: totalVehiculos,
       gananciaTotal,
       gananciasFinales: gananciaTotal
     };
 
-    const { saved, clientesCount } = this.closureRepo.addClosureAndClearRecords(nuevoCierre, gananciaTotal);
+    const { saved, clientesCount, registrosRestantes } = this.closureRepo.addClosureAndClearRecords(
+      nuevoCierre,
+      gananciaTotal,
+      (r) => this.esRegistroLimpiable(r)
+    );
     if (!saved) {
       return { exito: false, mensaje: 'Error al guardar el cierre del día.' };
     }
@@ -100,6 +215,7 @@ class ReportService {
     return {
       exito: true,
       registrosEliminados: totalVehiculos,
+      registrosConservados: registrosRestantes,
       clientesConservados: clientesCount,
       cierre: nuevoCierre,
       gananciasFinales: gananciaTotal

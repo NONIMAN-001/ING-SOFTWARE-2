@@ -15,6 +15,16 @@
     return parseFloat(String(val || '').replace(/[^0-9.]/g, '')) || 0;
   }
 
+  function escaparHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   async function cargarRegistros() {
     const tipo = document.getElementById('tipoRegistro').value;
     try {
@@ -66,12 +76,12 @@
         row.className = 'table-data-row-6';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <div style="font-weight:bold;">${r.placa}</div>
-          <div>${r.tipoVehiculo}</div>
-          <div>${r.tipoServicio.toUpperCase()}</div>
-          <div>${entrada}</div>
-          <div>${salida}</div>
-          <div class="fw-bold-blue">${cobro}</div>
+          <div style="font-weight:bold;">${escaparHtml(r.placa)}</div>
+          <div>${escaparHtml(r.tipoVehiculo)}</div>
+          <div>${escaparHtml(r.tipoServicio.toUpperCase())}</div>
+          <div>${escaparHtml(entrada)}</div>
+          <div>${escaparHtml(salida)}</div>
+          <div class="fw-bold-blue">${escaparHtml(cobro)}</div>
         `;
         row.addEventListener('dblclick', () => abrirModalEdicion(r));
         tbody.appendChild(row);
@@ -104,12 +114,12 @@
         row.className = 'table-data-row-7';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <div style="font-weight:bold;">${r.placa}</div>
-          <div>${nomServicio}</div>
-          <div>${cliente.nombre || 'No reg.'}</div>
-          <div>${cliente.cedula || r.cedulaCliente || 'N/A'}</div>
-          <div>${cliente.telefono || 'N/A'}</div>
-          <div>${fechaVencText}</div>
+          <div style="font-weight:bold;">${escaparHtml(r.placa)}</div>
+          <div>${escaparHtml(nomServicio)}</div>
+          <div>${escaparHtml(cliente.nombre || 'No reg.')}</div>
+          <div>${escaparHtml(cliente.cedula || r.cedulaCliente || 'N/A')}</div>
+          <div>${escaparHtml(cliente.telefono || 'N/A')}</div>
+          <div>${escaparHtml(fechaVencText)}</div>
           <div>${badgeHtml}</div>
         `;
         row.addEventListener('dblclick', () => abrirModalEdicion(r));
@@ -258,7 +268,10 @@
       window.mostrarNotificacion('⚠️ Ingrese la contraseña para autorizar eliminación.', true);
       return;
     }
-    if (!confirm('¿Está seguro de eliminar permanentemente este registro?')) return;
+    const confirmadoDel = window.mostrarConfirmacion
+      ? await window.mostrarConfirmacion('¿Está seguro de eliminar permanentemente este registro?', { titulo: 'Eliminar registro' })
+      : false;
+    if (!confirmadoDel) return;
 
     const res = await window.parkingAPI.reports.deleteRecord(registroEditandoId, passIngresada);
     if (res && res.exito) {
@@ -276,7 +289,41 @@
     } catch (e) {
       console.error('Error registrando ganancias de informe:', e);
     }
-    window.print();
+
+    // DF-04 & DF-05: Mostrar previsualización siempre, haya o no impresora conectada
+    try {
+      const res = await window.parkingAPI.reports.getDailySummaryTicket();
+      if (res && res.ok && res.resumen && window.TicketsUI && window.TicketsUI.mostrarTicketGananciasDia) {
+        window.TicketsUI.mostrarTicketGananciasDia(res.resumen, () => {
+          try {
+            if (window.PrinterService && !window.PrinterService.estaConectada()) {
+              window.mostrarNotificacion({
+                tipo: 'printer',
+                titulo: 'Impresora no conectada',
+                mensaje: 'No hay impresora conectada. Puede consultar la previsualización o guardar en PDF.'
+              });
+            }
+            window.print();
+          } catch (printErr) {
+            window.mostrarNotificacion({
+              tipo: 'printer',
+              titulo: 'Error al imprimir',
+              mensaje: 'Falló el envío a impresora; la previsualización permanece disponible.'
+            });
+          }
+        });
+      }
+    } catch (err) {
+      console.error('Error generando previsualización del ticket:', err);
+    }
+
+    if (window.PrinterService && !window.PrinterService.estaConectada()) {
+      window.mostrarNotificacion({
+        tipo: 'printer',
+        titulo: 'Impresora no conectada',
+        mensaje: 'No hay impresora física conectada. Se muestra la previsualización en pantalla.'
+      });
+    }
   });
 
   document.getElementById('btnVaciar').addEventListener('click', async () => {
@@ -286,7 +333,13 @@
       return;
     }
 
-    if (confirm('⚠️ ADVERTENCIA: Esta acción guardará las ganancias finales del día en el histórico mensual y vaciará los registros diarios para un nuevo día. ¿Desea continuar?')) {
+    const confirmadoVaciar = window.mostrarConfirmacion
+      ? await window.mostrarConfirmacion(
+          '⚠️ ADVERTENCIA: Esta acción guardará las ganancias finales del día en el histórico mensual y limpiará los registros cobrados (conservando vehículos adentro y mensualidades). ¿Desea continuar?',
+          { titulo: 'Confirmar cierre del día' }
+        )
+      : false;
+    if (confirmadoVaciar) {
       try {
         const res = await window.parkingAPI.reports.clearDailyRecords(pass);
         if (res && res.exito) {

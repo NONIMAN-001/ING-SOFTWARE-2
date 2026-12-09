@@ -1,6 +1,10 @@
-const { ROLES } = require('../../shared/constants');
-const { hashSha256 } = require('../../shared/utils/hashUtils');
-const { validarRegistroCuenta } = require('../../shared/validators/accountValidator');
+const { ROLES, MAX_PERSONAL_FIELD_LENGTH } = require('../../shared/constants');
+const { hashPassword } = require('../../shared/utils/hashUtils');
+const {
+  validarRegistroCuenta,
+  validarConfirmacionContrasenas
+} = require('../../shared/validators/accountValidator');
+const { validarTextoSeguro } = require('../../shared/validators/textValidator');
 
 class UserService {
   constructor(userRepo, authService) {
@@ -8,6 +12,7 @@ class UserService {
     this.authService = authService;
   }
 
+  // D-07: Búsqueda parcial insensible a mayúsculas sobre todos los campos relevantes
   listarUsuarios(filtro = '') {
     const lista = this.userRepo.findAll().map((u) => ({
       usuario: u.usuario,
@@ -20,17 +25,25 @@ class UserService {
     const filtroNorm = String(filtro || '').trim().toLowerCase();
     if (!filtroNorm) return lista;
 
-    return lista.filter((u) =>
-      (u.nombre || '').toLowerCase().includes(filtroNorm) ||
-      (u.usuario || '').toLowerCase().includes(filtroNorm) ||
-      (u.cedula || '').toLowerCase().includes(filtroNorm)
-    );
+    return lista.filter((u) => {
+      const campos = [u.nombre, u.usuario, u.cedula, u.telefono, u.rol];
+      return campos.some((val) => String(val || '').toLowerCase().includes(filtroNorm));
+    });
   }
 
   crearCuentaPublica(datos) {
     const validacion = validarRegistroCuenta(datos);
     if (!validacion.ok) {
       return { exito: false, mensaje: validacion.mensaje };
+    }
+
+    // DF-02: Exigir contraseña de administrador verificada en proceso principal
+    const adminPassword = datos && datos.adminPassword ? String(datos.adminPassword).trim() : '';
+    if (!adminPassword || !this.authService.verificarPasswordAdmin(adminPassword)) {
+      return {
+        exito: false,
+        mensaje: 'Contraseña del administrador incorrecta o vacía. Autorización denegada.'
+      };
     }
 
     const correo = String(datos.correo).trim();
@@ -41,7 +54,7 @@ class UserService {
 
     const nuevoUsuario = {
       usuario: correo,
-      clave: hashSha256(datos.password),
+      clave: hashPassword(datos.password),
       nombre: `${String(datos.nombre).trim()} ${String(datos.apellido).trim()}`,
       rol: ROLES.CAJERO
     };
@@ -55,15 +68,33 @@ class UserService {
   crearUsuarioAdmin({ nombre, usuario, telefono, password, confirmPassword, adminPassword }) {
     const nom = String(nombre || '').trim();
     const usr = String(usuario || '').trim();
-    const pass = String(password || '');
-    const conf = String(confirmPassword || '');
+    const tel = String(telefono || '').trim();
 
-    if (!nom || !usr || !pass) {
-      return { exito: false, mensaje: 'Nombre, usuario y contraseña son requeridos.' };
+    if (!nom || !usr) {
+      return { exito: false, mensaje: 'Nombre y usuario son requeridos.' };
     }
-    if (pass !== conf) {
-      return { exito: false, mensaje: 'La contraseña y la confirmación no son iguales.' };
+
+    const seguroNom = validarTextoSeguro(nom, 'El nombre');
+    if (!seguroNom.ok) return { exito: false, mensaje: seguroNom.mensaje };
+    const seguroUsr = validarTextoSeguro(usr, 'El usuario');
+    if (!seguroUsr.ok) return { exito: false, mensaje: seguroUsr.mensaje };
+
+    if (
+      nom.length > MAX_PERSONAL_FIELD_LENGTH ||
+      usr.length > MAX_PERSONAL_FIELD_LENGTH ||
+      tel.length > MAX_PERSONAL_FIELD_LENGTH
+    ) {
+      return {
+        exito: false,
+        mensaje: `Los datos personales no pueden superar los ${MAX_PERSONAL_FIELD_LENGTH} caracteres.`
+      };
     }
+
+    const valPass = validarConfirmacionContrasenas(password, confirmPassword);
+    if (!valPass.ok) {
+      return { exito: false, mensaje: valPass.mensaje };
+    }
+
     if (!adminPassword || !this.authService.verificarPasswordAdmin(adminPassword)) {
       return { exito: false, mensaje: 'Contraseña de administrador incorrecta. Autorización denegada.' };
     }
@@ -74,8 +105,8 @@ class UserService {
     const ok = this.userRepo.create({
       usuario: usr,
       nombre: nom,
-      telefono: String(telefono || '').trim(),
-      clave: hashSha256(pass),
+      telefono: tel,
+      clave: hashPassword(String(password)),
       rol: ROLES.CAJERO
     });
 
@@ -87,12 +118,30 @@ class UserService {
   actualizarUsuario({ usuarioOriginal, nuevoNombre, nuevoUsuario, nuevoTelefono, nuevaPass, confirmPass, adminPassword }) {
     const nom = String(nuevoNombre || '').trim();
     const usr = String(nuevoUsuario || '').trim();
+    const tel = String(nuevoTelefono || '').trim();
 
     if (!nom || !usr) {
       return { exito: false, mensaje: 'El nombre y el usuario no pueden estar vacíos.' };
     }
-    if (nuevaPass && nuevaPass !== confirmPass) {
-      return { exito: false, mensaje: 'La nueva contraseña y la confirmación no son iguales.' };
+
+    const seguroNom = validarTextoSeguro(nom, 'El nombre');
+    if (!seguroNom.ok) return { exito: false, mensaje: seguroNom.mensaje };
+    const seguroUsr = validarTextoSeguro(usr, 'El usuario');
+    if (!seguroUsr.ok) return { exito: false, mensaje: seguroUsr.mensaje };
+
+    if (
+      nom.length > MAX_PERSONAL_FIELD_LENGTH ||
+      usr.length > MAX_PERSONAL_FIELD_LENGTH ||
+      tel.length > MAX_PERSONAL_FIELD_LENGTH
+    ) {
+      return {
+        exito: false,
+        mensaje: `Los datos personales no pueden superar los ${MAX_PERSONAL_FIELD_LENGTH} caracteres.`
+      };
+    }
+
+    if ((nuevaPass || confirmPass) && nuevaPass !== confirmPass) {
+      return { exito: false, mensaje: 'Las contraseñas no coinciden' };
     }
     if (!adminPassword || !this.authService.verificarPasswordAdmin(adminPassword)) {
       return { exito: false, mensaje: 'Contraseña de administrador incorrecta. No se aplicaron los cambios.' };
@@ -112,11 +161,11 @@ class UserService {
     const campos = {
       nombre: nom,
       usuario: usr,
-      telefono: String(nuevoTelefono || '').trim()
+      telefono: tel
     };
 
     if (nuevaPass) {
-      campos.clave = hashSha256(nuevaPass);
+      campos.clave = hashPassword(nuevaPass);
     }
 
     const ok = this.userRepo.update(actual.usuario, campos);
@@ -129,9 +178,27 @@ class UserService {
     if (!adminPassword || !this.authService.verificarPasswordAdmin(adminPassword)) {
       return { exito: false, mensaje: 'Contraseña de administrador incorrecta. No se eliminó el usuario.' };
     }
-    const ok = this.userRepo.delete(usuario);
+    const sesion = this.authService.obtenerSesionActiva ? this.authService.obtenerSesionActiva() : null;
+    if (sesion && sesion.usuario && sesion.usuario.toLowerCase() === String(usuario || '').toLowerCase()) {
+      return { exito: false, mensaje: 'No puede eliminar su propia cuenta mientras la sesión está activa.' };
+    }
+    const objetivo = this.userRepo.findByUsername(usuario);
+    if (!objetivo) {
+      return { exito: false, mensaje: 'No se encontró el usuario a eliminar.' };
+    }
+    const rolObj = String(objetivo.rol || '').toLowerCase();
+    if (rolObj === ROLES.ADMIN || rolObj === 'admin') {
+      const admins = this.userRepo.findAll().filter((u) => {
+        const r = String(u.rol || '').toLowerCase();
+        return r === ROLES.ADMIN || r === 'admin';
+      });
+      if (admins.length <= 1) {
+        return { exito: false, mensaje: 'No se puede eliminar al único administrador del sistema.' };
+      }
+    }
+    const ok = this.userRepo.delete(objetivo.usuario);
     return ok
-      ? { exito: true, mensaje: `El usuario ${usuario} ha sido eliminado del sistema.` }
+      ? { exito: true, mensaje: `El usuario ${objetivo.usuario} ha sido eliminado del sistema.` }
       : { exito: false, mensaje: 'No se encontró el usuario a eliminar.' };
   }
 }

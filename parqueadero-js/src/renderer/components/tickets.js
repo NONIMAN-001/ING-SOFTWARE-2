@@ -32,6 +32,16 @@
     return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
+  function escaparHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function cerrarModal() {
     const overlay = document.getElementById('ticketModalOverlay');
     if (overlay) {
@@ -281,6 +291,103 @@ Gracias por utilizar nuestro servicio.</p>
           onImprimirCallback(datos);
         } else if (window.PrinterService) {
           window.PrinterService.imprimirTicketCobro(datos);
+        }
+      });
+
+      overlay.classList.add('active');
+    },
+
+    // DF-04 & DF-05: Previsualización independiente del ticket de ganancias del día
+    mostrarTicketGananciasDia(datosResumen, onImprimirCallback) {
+      const overlay = asegurarModalOverlay();
+      const parq = (datosResumen && datosResumen.parqueadero) || {};
+      const mod = (datosResumen && datosResumen.modalidades) || {};
+      const res = (datosResumen && datosResumen.resumen) || {};
+
+      const fmt = (val) => `$${(Number(val) || 0).toLocaleString('es-CO')}`;
+
+      overlay.innerHTML = `
+        <div class="ticket-card" id="ticketCardElement">
+          <div class="ticket-header">
+            <div class="ticket-logo-box">
+              <span class="ticket-logo-p">P</span>
+            </div>
+            <h2 class="ticket-title">${escaparHtml(parq.nombre || 'PARKING LA PRIMERA')}</h2>
+            <span class="ticket-subtitle">${escaparHtml(parq.subtitulo || 'Informe Diario de Ganancias')}</span>
+          </div>
+
+          <div class="ticket-row">
+            <span class="ticket-label">Fecha</span>
+            <span class="ticket-value">${escaparHtml(parq.fecha || formatearFecha())}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Hora</span>
+            <span class="ticket-value">${escaparHtml(parq.hora || '--:--')}</span>
+          </div>
+
+          <hr class="ticket-divider">
+
+          <div class="ticket-row">
+            <span class="ticket-label">Normal (Cobrados)</span>
+            <span class="ticket-value">${(mod.normal && mod.normal.cantidad) || 0} veh. · ${fmt(mod.normal && mod.normal.ganancias)}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Día (Cobrados)</span>
+            <span class="ticket-value">${(mod.dia && mod.dia.cantidad) || 0} veh. · ${fmt(mod.dia && mod.dia.ganancias)}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Mensualidad</span>
+            <span class="ticket-value">${(mod.mensualidad && mod.mensualidad.cantidad) || 0} veh. · ${fmt(mod.mensualidad && mod.mensualidad.ganancias)}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Media mensualidad</span>
+            <span class="ticket-value">${(mod.mediaMensualidad && mod.mediaMensualidad.cantidad) || 0} veh. · ${fmt(mod.mediaMensualidad && mod.mediaMensualidad.ganancias)}</span>
+          </div>
+
+          <hr class="ticket-divider">
+
+          <div class="ticket-row">
+            <span class="ticket-label">Total vehículos</span>
+            <span class="ticket-value">${res.totalVehiculos || 0}</span>
+          </div>
+          <div class="ticket-total-row">
+            <span class="ticket-total-label">TOTAL GANANCIAS</span>
+            <span class="ticket-total-amount">${fmt(res.totalGanancias)}</span>
+          </div>
+
+          <hr class="ticket-divider">
+          <p class="ticket-footer-text">Previsualización lista para impresora térmica o PDF.</p>
+
+          <div class="ticket-actions">
+            <button type="button" class="btn-ticket-print" id="btnModalImprimir">
+              Imprimir
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </button>
+            <button type="button" class="btn-ticket-close" id="btnModalCerrar">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btnModalCerrar').addEventListener('click', cerrarModal);
+      document.getElementById('btnModalImprimir').addEventListener('click', () => {
+        try {
+          if (typeof onImprimirCallback === 'function') {
+            onImprimirCallback(datosResumen);
+          } else {
+            window.print();
+          }
+        } catch (err) {
+          if (window.mostrarNotificacion) {
+            window.mostrarNotificacion({
+              tipo: 'printer',
+              titulo: 'Error al imprimir',
+              mensaje: 'No se pudo enviar a la impresora. La previsualización sigue disponible.'
+            });
+          }
         }
       });
 

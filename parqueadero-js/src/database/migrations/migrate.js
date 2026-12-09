@@ -43,7 +43,8 @@ function createInitialSchema() {
     tarifas: JSON.parse(JSON.stringify(DEFAULT_TARIFFS)),
     config: {
       passwordAdminHash: DEFAULT_ADMIN_HASH,
-      passwordProgramadorHash: DEFAULT_DEV_HASH
+      passwordProgramadorHash: DEFAULT_DEV_HASH,
+      tiempoGraciaMinutos: 6
     }
   };
 }
@@ -89,6 +90,23 @@ function migrateData(rawData) {
   if (!data.tarifas || typeof data.tarifas !== 'object') {
     data.tarifas = JSON.parse(JSON.stringify(DEFAULT_TARIFFS));
     migrated = true;
+  } else {
+    // D-05: Migración compatible de tarifas fraccion -> fraccion15/30/45/60 conservando valores existentes
+    for (const tipo of ['CARRO', 'MOTO']) {
+      if (!data.tarifas[tipo] || typeof data.tarifas[tipo] !== 'object') {
+        data.tarifas[tipo] = { ...DEFAULT_TARIFFS[tipo] };
+        migrated = true;
+      } else {
+        const t = data.tarifas[tipo];
+        const baseFraccion = t.fraccion60 || t.fraccion || DEFAULT_TARIFFS[tipo].fraccion60;
+        for (const k of ['fraccion15', 'fraccion30', 'fraccion45', 'fraccion60', 'fraccion']) {
+          if (t[k] === undefined || t[k] === null) {
+            t[k] = baseFraccion;
+            migrated = true;
+          }
+        }
+      }
+    }
   }
 
   if (!data.config || typeof data.config !== 'object') {
@@ -112,6 +130,10 @@ function migrateData(rawData) {
   }
   if (!data.config.passwordProgramadorHash) {
     data.config.passwordProgramadorHash = DEFAULT_DEV_HASH;
+    migrated = true;
+  }
+  if (data.config.tiempoGraciaMinutos === undefined || data.config.tiempoGraciaMinutos === null) {
+    data.config.tiempoGraciaMinutos = 6;
     migrated = true;
   }
 

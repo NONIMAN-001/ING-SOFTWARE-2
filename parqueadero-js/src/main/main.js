@@ -43,7 +43,7 @@ function bootstrapServices() {
   const configRepo = new ConfigRepository(connection);
 
   const authService = new AuthService(userRepo, configRepo);
-  const tariffService = new TariffService(tariffRepo, authService);
+  const tariffService = new TariffService(tariffRepo, authService, configRepo);
   const clientService = new ClientService(clientRepo);
   const vehicleService = new VehicleService(recordRepo, clientRepo, tariffService, clientService);
   const userService = new UserService(userRepo, authService);
@@ -62,7 +62,8 @@ function bootstrapServices() {
     clientService,
     vehicleService,
     userService,
-    reportService
+    reportService,
+    recordRepo
   };
 }
 
@@ -77,11 +78,17 @@ app.whenReady().then(() => {
   const getMainWindow = () => mainWindow;
 
   registerAuthIpc({ authService: services.authService, getMainWindow });
-  registerVehicleIpc({ vehicleService: services.vehicleService });
-  registerTariffIpc({ tariffService: services.tariffService });
-  registerUserIpc({ userService: services.userService });
-  registerReportIpc({ reportService: services.reportService });
-  registerSystemIpc({ getMainWindow });
+  registerVehicleIpc({
+    vehicleService: services.vehicleService,
+    clientService: services.clientService,
+    tariffService: services.tariffService,
+    recordRepo: services.recordRepo,
+    authService: services.authService
+  });
+  registerTariffIpc({ tariffService: services.tariffService, authService: services.authService });
+  registerUserIpc({ userService: services.userService, authService: services.authService });
+  registerReportIpc({ reportService: services.reportService, authService: services.authService });
+  registerSystemIpc({ getMainWindow, authService: services.authService });
 
   mainWindow = createMainWindow({ onRequestDevUnlock: solicitarDesbloqueoProgramador });
 
