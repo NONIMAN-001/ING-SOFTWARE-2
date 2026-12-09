@@ -1,13 +1,35 @@
 const { ipcMain } = require('electron');
 const { logError } = require('../../shared/errors/AppError');
+const { isTrustedIpcSender } = require('./ipcGuard');
 
 function registerAuthIpc({ authService, getMainWindow }) {
   ipcMain.handle('auth:login', async (event, { usuario, clave } = {}) => {
     try {
+      if (!isTrustedIpcSender(event)) return { ok: false, mensaje: 'Origen no autorizado.' };
       return authService.validarCredenciales(usuario, clave);
     } catch (err) {
       logError('authIpc', 'auth:login', err);
       return { ok: false, mensaje: 'Error interno al validar credenciales.' };
+    }
+  });
+
+  ipcMain.handle('auth:logout', async (event) => {
+    try {
+      if (!isTrustedIpcSender(event)) return { ok: false };
+      return authService.cerrarSesion();
+    } catch (err) {
+      logError('authIpc', 'auth:logout', err);
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('auth:login-lockout-status', async (event) => {
+    try {
+      if (!isTrustedIpcSender(event)) return { bloqueado: false, lockedUntil: null, restanteSegundos: 0, intentos: 0 };
+      return authService.obtenerEstadoBloqueoLogin();
+    } catch (err) {
+      logError('authIpc', 'auth:login-lockout-status', err);
+      return { bloqueado: false, lockedUntil: null, restanteSegundos: 0, intentos: 0 };
     }
   });
 

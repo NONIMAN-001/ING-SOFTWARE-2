@@ -23,6 +23,26 @@
       return;
     }
 
+    const HTML_REGEX = /<[^>]*>|[<>]|javascript\s*:|on\w+\s*=/i;
+    if (HTML_REGEX.test(nombre)) {
+      window.mostrarNotificacion({
+        tipo: 'error',
+        titulo: 'Contenido no permitido',
+        mensaje: 'El nombre del cliente no puede contener etiquetas HTML ni código ejecutable.'
+      });
+      document.getElementById('nombre').focus();
+      return;
+    }
+
+    if (nombre.length > 50 || cedula.length > 50 || telefono.length > 50) {
+      window.mostrarNotificacion({
+        tipo: 'warning',
+        titulo: 'Límite de caracteres alcanzado',
+        mensaje: 'Los datos personales del cliente no pueden superar los 50 caracteres.'
+      });
+      return;
+    }
+
     const datosCliente = (nombre || cedula || telefono) ? { nombre, cedula, telefono } : null;
 
     try {
@@ -40,13 +60,14 @@
           mensaje: 'El vehículo se registró correctamente.'
         });
 
-        let tarifaTexto = '---';
+        let tarifaTexto = '$1.500 / 15m';
         try {
           const tarifasRes = await window.parkingAPI.tariffs.getAll();
           const t = tarifasRes && tarifasRes.tarifas && tarifasRes.tarifas[tipoVehiculo];
           if (t) {
             if (tipoServicio === 'fraccion' || tipoServicio === 'COMUN') {
-              tarifaTexto = `$${t.fraccion.toLocaleString('es-CO')} / hora`;
+              const p15 = t.fraccion15 ?? t.fraccion ?? 0;
+              tarifaTexto = `$${p15.toLocaleString('es-CO')} / 15m`;
             } else if (tipoServicio === 'dia') {
               tarifaTexto = `$${t.dia.toLocaleString('es-CO')} / Día`;
             } else if (tipoServicio === 'media_mensualidad') {
@@ -60,10 +81,10 @@
         }
 
         const datosTicket = {
-          placa: (resultado.registro && resultado.registro.placa) || placa,
+          placa,
           tipoVehiculo,
-          tipoServicio: (resultado.registro && resultado.registro.tipoServicio) || tipoServicio,
-          entrada: (resultado.registro && resultado.registro.entrada) || new Date().toISOString(),
+          tipoServicio,
+          entrada: new Date().toISOString(),
           nombre,
           cedula,
           telefono,

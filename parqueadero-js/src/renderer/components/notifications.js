@@ -4,16 +4,6 @@
  */
 
 (function () {
-  // Convierte cualquier texto en HTML inofensivo (evita XSS al usar innerHTML).
-  function escapeHtml(valor) {
-    return String(valor === undefined || valor === null ? '' : valor)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
   const ICONOS = {
     // 1. Éxito (Check en círculo verde)
     success: `
@@ -76,14 +66,20 @@
     toast.className = `sys-toast sys-toast-${tipoNormalizado}`;
 
     const iconoHtml = ICONOS[tipoNormalizado] || ICONOS.success;
+    const escapar = (str) => String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
     toast.innerHTML = `
       <div class="sys-toast-icon-wrapper">
         ${iconoHtml}
       </div>
       <div class="sys-toast-content">
-        <div class="sys-toast-title">${escapeHtml(titulo)}</div>
-        <div class="sys-toast-desc">${escapeHtml(mensaje)}</div>
+        <div class="sys-toast-title">${escapar(titulo)}</div>
+        <div class="sys-toast-desc">${escapar(mensaje)}</div>
       </div>
       <button type="button" class="sys-toast-close" title="Cerrar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -132,7 +128,7 @@
 
     const texto = String(param1 || '').trim();
     // Limpieza de emojis iniciales que ya traía el código anterior
-    const textoLimpio = texto.replace(/^(?:✅|❌|⚠️|⚠|ℹ️|ℹ|🔒)+\s*/u, '');
+    const textoLimpio = texto.replace(/^(?:✅|❌|⚠️|ℹ️|🔒)+\s*/u, '');
 
     // Detección inteligente de casos conocidos de la guía de diseño
     const lower = textoLimpio.toLowerCase();
@@ -244,13 +240,80 @@
     }
   };
 
+  function mostrarConfirmacion(mensaje, opciones = {}) {
+    const titulo = opciones.titulo || 'Confirmar acción';
+    const textoConfirmar = opciones.textoConfirmar || 'Confirmar';
+    const textoCancelar = opciones.textoCancelar || 'Cancelar';
+    const previoFoco = document.activeElement;
+
+    return new Promise((resolve) => {
+      const anterior = document.getElementById('sys-confirm-overlay');
+      if (anterior && anterior.parentElement) anterior.parentElement.removeChild(anterior);
+
+      const overlay = document.createElement('div');
+      overlay.id = 'sys-confirm-overlay';
+      overlay.style.cssText =
+        'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+      const card = document.createElement('div');
+      card.style.cssText =
+        'background:#fff;max-width:420px;width:100%;border-radius:14px;padding:22px 24px;box-shadow:0 20px 45px rgba(0,0,0,0.2);font-family:inherit;';
+
+      const h3 = document.createElement('h3');
+      h3.style.cssText = 'margin:0 0 10px 0;font-size:17px;color:#0f172a;';
+      h3.textContent = titulo;
+
+      const p = document.createElement('p');
+      p.style.cssText = 'margin:0 0 20px 0;font-size:14px;color:#475569;line-height:1.5;white-space:pre-line;';
+      p.textContent = String(mensaje || '');
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
+
+      const btnCancel = document.createElement('button');
+      btnCancel.type = 'button';
+      btnCancel.textContent = textoCancelar;
+      btnCancel.style.cssText =
+        'padding:9px 16px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;cursor:pointer;';
+
+      const btnOk = document.createElement('button');
+      btnOk.type = 'button';
+      btnOk.textContent = textoConfirmar;
+      btnOk.style.cssText =
+        'padding:9px 16px;border-radius:8px;border:none;background:#001299;color:#fff;font-weight:600;cursor:pointer;';
+
+      function cerrar(resultado) {
+        if (overlay.parentElement) overlay.parentElement.removeChild(overlay);
+        if (previoFoco && typeof previoFoco.focus === 'function' && document.contains(previoFoco)) {
+          previoFoco.focus();
+        }
+        resolve(resultado);
+      }
+
+      btnCancel.addEventListener('click', () => cerrar(false));
+      btnOk.addEventListener('click', () => cerrar(true));
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay) cerrar(false);
+      });
+
+      actions.appendChild(btnCancel);
+      actions.appendChild(btnOk);
+      card.appendChild(h3);
+      card.appendChild(p);
+      card.appendChild(actions);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+      btnOk.focus();
+    });
+  }
+
   // Exposición en Window
-  window.escapeHtml = escapeHtml;
   window.mostrarNotificacion = mostrarNotificacion;
   window.Notificaciones = Notificaciones;
+  window.mostrarConfirmacion = mostrarConfirmacion;
 
   // Exportar si está en entorno Node/CommonJS
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { mostrarNotificacion, Notificaciones, escapeHtml };
+    module.exports = { mostrarNotificacion, Notificaciones, mostrarConfirmacion };
   }
 })();

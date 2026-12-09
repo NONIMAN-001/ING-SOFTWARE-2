@@ -4,17 +4,6 @@
  */
 
 (function () {
-  function esc(valor) {
-    if (typeof window.escapeHtml === 'function') return window.escapeHtml(valor);
-    return String(valor === undefined || valor === null ? '' : valor)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
-  function formatearPesos(valor) {
-    return '$' + (Number(valor) || 0).toLocaleString('es-CO');
-  }
-
   function asegurarModalOverlay() {
     let overlay = document.getElementById('ticketModalOverlay');
     if (!overlay) {
@@ -43,6 +32,16 @@
     return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
+  function escaparHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function cerrarModal() {
     const overlay = document.getElementById('ticketModalOverlay');
     if (overlay) {
@@ -66,7 +65,7 @@
       const tipoServicio = (datos.tipoServicio || 'COMUN').replace(/_/g, ' ').toUpperCase();
       const fecha = formatearFecha(datos.entrada);
       const horaEntrada = formatearHora(datos.entrada);
-      const tarifaTexto = datos.tarifaTexto || '---';
+      const tarifaTexto = datos.tarifaTexto || (tipoVehiculo === 'MOTO' ? '$1.000 / 15m' : '$1.500 / 15m');
 
       const clienteNombre = datos.nombre || (datos.cliente ? datos.cliente.nombre : null) || 'Servicio Ocasional';
       const clienteCedula = datos.cedula || (datos.cliente ? datos.cliente.cedula : null) || 'N/A';
@@ -88,29 +87,29 @@
           <!-- Fecha de Registro -->
           <div class="ticket-row">
             <span class="ticket-label">Fecha registro</span>
-            <span class="ticket-value">${esc(fecha)}</span>
+            <span class="ticket-value">${fecha}</span>
           </div>
 
           <!-- Matrícula y Tipo en Caja Azul -->
           <div class="ticket-highlight-box">
             <div class="ticket-highlight-col-left">
               <span class="ticket-hl-label">Matrícula</span>
-              <span class="ticket-hl-plate">${esc(placa)}</span>
+              <span class="ticket-hl-plate">${placa}</span>
             </div>
             <div class="ticket-highlight-col-right">
               <span class="ticket-hl-label">Tipo de vehículo</span>
-              <span class="ticket-hl-vehicle">${esc(tipoVehiculo)}</span>
+              <span class="ticket-hl-vehicle">${tipoVehiculo}</span>
             </div>
           </div>
 
           <!-- Detalles de Ingreso -->
           <div class="ticket-row">
             <span class="ticket-label">Hora de entrada</span>
-            <span class="ticket-value">${esc(horaEntrada)}</span>
+            <span class="ticket-value">${horaEntrada}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Tipo de servicio</span>
-            <span class="ticket-value">${esc(tipoServicio)}</span>
+            <span class="ticket-value">${tipoServicio}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Estado</span>
@@ -122,7 +121,7 @@
           <!-- Tarifa Inicial / Base -->
           <div class="ticket-total-row">
             <span class="ticket-total-label">TARIFA DEL SERVICIO</span>
-            <span class="ticket-total-amount" style="font-size: 22px;">${esc(tarifaTexto)}</span>
+            <span class="ticket-total-amount" style="font-size: 22px;">${tarifaTexto}</span>
           </div>
 
           <hr class="ticket-divider">
@@ -130,15 +129,15 @@
           <!-- Datos del Cliente -->
           <div class="ticket-row">
             <span class="ticket-label">Cliente</span>
-            <span class="ticket-value">${esc(clienteNombre)}</span>
+            <span class="ticket-value">${clienteNombre}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Cédula</span>
-            <span class="ticket-value">${esc(clienteCedula)}</span>
+            <span class="ticket-value">${clienteCedula}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Contacto</span>
-            <span class="ticket-value">${esc(clienteContacto)}</span>
+            <span class="ticket-value">${clienteContacto}</span>
           </div>
 
           <hr class="ticket-divider">
@@ -212,33 +211,33 @@ Gracias por utilizar nuestro servicio.</p>
           <!-- Fecha de Registro -->
           <div class="ticket-row">
             <span class="ticket-label">Fecha registro</span>
-            <span class="ticket-value">${esc(fecha)}</span>
+            <span class="ticket-value">${fecha}</span>
           </div>
 
           <!-- Matrícula y Tipo en Caja Azul -->
           <div class="ticket-highlight-box">
             <div class="ticket-highlight-col-left">
               <span class="ticket-hl-label">Matrícula</span>
-              <span class="ticket-hl-plate">${esc(placa)}</span>
+              <span class="ticket-hl-plate">${placa}</span>
             </div>
             <div class="ticket-highlight-col-right">
               <span class="ticket-hl-label">Tipo de vehículo</span>
-              <span class="ticket-hl-vehicle">${esc(tipoVehiculo)}</span>
+              <span class="ticket-hl-vehicle">${tipoVehiculo}</span>
             </div>
           </div>
 
           <!-- Horas y Servicio -->
           <div class="ticket-row">
             <span class="ticket-label">Hora de entrada</span>
-            <span class="ticket-value">${esc(horaEntrada)}</span>
+            <span class="ticket-value">${horaEntrada}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Hora de salida</span>
-            <span class="ticket-value">${esc(horaSalida)}</span>
+            <span class="ticket-value">${horaSalida}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Tipo de servicio</span>
-            <span class="ticket-value">${esc(tipoServicio)}</span>
+            <span class="ticket-value">${tipoServicio}</span>
           </div>
 
           <hr class="ticket-divider">
@@ -246,7 +245,7 @@ Gracias por utilizar nuestro servicio.</p>
           <!-- Cobro por Servicio -->
           <div class="ticket-total-row">
             <span class="ticket-total-label">COBRO POR SERVICIO</span>
-            <span class="ticket-total-amount">${esc(totalMonto)}</span>
+            <span class="ticket-total-amount">${totalMonto}</span>
           </div>
 
           <hr class="ticket-divider">
@@ -254,15 +253,15 @@ Gracias por utilizar nuestro servicio.</p>
           <!-- Datos del Cliente -->
           <div class="ticket-row">
             <span class="ticket-label">Cliente</span>
-            <span class="ticket-value">${esc(clienteNombre)}</span>
+            <span class="ticket-value">${clienteNombre}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Cédula</span>
-            <span class="ticket-value">${esc(clienteCedula)}</span>
+            <span class="ticket-value">${clienteCedula}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Contacto</span>
-            <span class="ticket-value">${esc(clienteContacto)}</span>
+            <span class="ticket-value">${clienteContacto}</span>
           </div>
 
           <hr class="ticket-divider">
@@ -298,32 +297,14 @@ Gracias por utilizar nuestro servicio.</p>
       overlay.classList.add('active');
     },
 
-    /**
-     * Muestra en pantalla la previsualización del ticket de ganancias del día.
-     * Estructura: información del parqueadero; Fracción (normal) y Día -> ganancias;
-     * Mensualidad y Media mensualidad -> ganancias; total de vehículos -> total ganancias.
-     */
-    mostrarTicketInforme(resumen, onImprimirCallback, { sinImpresora = false } = {}) {
+    // DF-04 & DF-05: Previsualización independiente del ticket de ganancias del día
+    mostrarTicketGananciasDia(datosResumen, onImprimirCallback) {
       const overlay = asegurarModalOverlay();
-      const r = resumen || {};
-      const info = r.parqueadero || { nombre: 'PARKING LA PRIMERA', nit: '' };
-      const fechaRef = r.fecha || new Date().toISOString();
+      const parq = (datosResumen && datosResumen.parqueadero) || {};
+      const mod = (datosResumen && datosResumen.modalidades) || {};
+      const res = (datosResumen && datosResumen.resumen) || {};
 
-      const filasGrupo = (grupo) => {
-        if (!grupo) return '';
-        const detalle = (grupo.detalle || []).map((d) => `
-          <div class="ticket-row">
-            <span class="ticket-label">${esc(d.etiqueta)} · ${esc(d.vehiculos)} veh.</span>
-            <span class="ticket-value">${esc(formatearPesos(d.ganancias))}</span>
-          </div>`).join('');
-        return `
-          <div class="ticket-section-title">${esc(grupo.titulo)}</div>
-          ${detalle}
-          <div class="ticket-row ticket-row-subtotal">
-            <span class="ticket-label"><strong>${esc(grupo.vehiculos)} vehículos</strong></span>
-            <span class="ticket-value"><strong>${esc(formatearPesos(grupo.ganancias))}</strong></span>
-          </div>`;
-      };
+      const fmt = (val) => `$${(Number(val) || 0).toLocaleString('es-CO')}`;
 
       overlay.innerHTML = `
         <div class="ticket-card" id="ticketCardElement">
@@ -331,36 +312,51 @@ Gracias por utilizar nuestro servicio.</p>
             <div class="ticket-logo-box">
               <span class="ticket-logo-p">P</span>
             </div>
-            <h2 class="ticket-title">${esc(info.nombre)}</h2>
-            <span class="ticket-subtitle">${info.nit ? `NIT ${esc(info.nit)} · ` : ''}Informe de ganancias del día</span>
+            <h2 class="ticket-title">${escaparHtml(parq.nombre || 'PARKING LA PRIMERA')}</h2>
+            <span class="ticket-subtitle">${escaparHtml(parq.subtitulo || 'Informe Diario de Ganancias')}</span>
           </div>
-
-          ${sinImpresora ? '<div class="ticket-preview-note">Vista previa: no hay impresora conectada.</div>' : ''}
-
-          <hr class="ticket-divider">
 
           <div class="ticket-row">
             <span class="ticket-label">Fecha</span>
-            <span class="ticket-value">${esc(formatearFecha(fechaRef))}</span>
+            <span class="ticket-value">${escaparHtml(parq.fecha || formatearFecha())}</span>
           </div>
           <div class="ticket-row">
             <span class="ticket-label">Hora</span>
-            <span class="ticket-value">${esc(formatearHora(fechaRef))}</span>
+            <span class="ticket-value">${escaparHtml(parq.hora || '--:--')}</span>
           </div>
 
           <hr class="ticket-divider">
-          ${filasGrupo(r.porTiempo)}
-          <hr class="ticket-divider">
-          ${filasGrupo(r.suscripciones)}
+
+          <div class="ticket-row">
+            <span class="ticket-label">Normal (Cobrados)</span>
+            <span class="ticket-value">${(mod.normal && mod.normal.cantidad) || 0} veh. · ${fmt(mod.normal && mod.normal.ganancias)}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Día (Cobrados)</span>
+            <span class="ticket-value">${(mod.dia && mod.dia.cantidad) || 0} veh. · ${fmt(mod.dia && mod.dia.ganancias)}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Mensualidad</span>
+            <span class="ticket-value">${(mod.mensualidad && mod.mensualidad.cantidad) || 0} veh. · ${fmt(mod.mensualidad && mod.mensualidad.ganancias)}</span>
+          </div>
+          <div class="ticket-row">
+            <span class="ticket-label">Media mensualidad</span>
+            <span class="ticket-value">${(mod.mediaMensualidad && mod.mediaMensualidad.cantidad) || 0} veh. · ${fmt(mod.mediaMensualidad && mod.mediaMensualidad.ganancias)}</span>
+          </div>
+
           <hr class="ticket-divider">
 
+          <div class="ticket-row">
+            <span class="ticket-label">Total vehículos</span>
+            <span class="ticket-value">${res.totalVehiculos || 0}</span>
+          </div>
           <div class="ticket-total-row">
-            <span class="ticket-total-label">TOTAL · ${esc(r.totalVehiculos || 0)} VEHÍCULOS</span>
-            <span class="ticket-total-amount">${esc(formatearPesos(r.totalGanancias))}</span>
+            <span class="ticket-total-label">TOTAL GANANCIAS</span>
+            <span class="ticket-total-amount">${fmt(res.totalGanancias)}</span>
           </div>
 
           <hr class="ticket-divider">
-          <p class="ticket-footer-text">Solo se cuentan vehículos cobrados.${r.vehiculosAdentro ? ` Vehículos aún dentro: ${esc(r.vehiculosAdentro)}.` : ''}</p>
+          <p class="ticket-footer-text">Previsualización lista para impresora térmica o PDF.</p>
 
           <div class="ticket-actions">
             <button type="button" class="btn-ticket-print" id="btnModalImprimir">
@@ -378,10 +374,20 @@ Gracias por utilizar nuestro servicio.</p>
 
       document.getElementById('btnModalCerrar').addEventListener('click', cerrarModal);
       document.getElementById('btnModalImprimir').addEventListener('click', () => {
-        if (typeof onImprimirCallback === 'function') {
-          onImprimirCallback(resumen);
-        } else if (window.PrinterService) {
-          window.PrinterService.imprimirInformeDia(resumen);
+        try {
+          if (typeof onImprimirCallback === 'function') {
+            onImprimirCallback(datosResumen);
+          } else {
+            window.print();
+          }
+        } catch (err) {
+          if (window.mostrarNotificacion) {
+            window.mostrarNotificacion({
+              tipo: 'printer',
+              titulo: 'Error al imprimir',
+              mensaje: 'No se pudo enviar a la impresora. La previsualización sigue disponible.'
+            });
+          }
         }
       });
 

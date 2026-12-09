@@ -25,6 +25,15 @@ class ClientRepository {
     return this.connection.write(db);
   }
 
+  updateById(id, updatedFields) {
+    const db = this.connection.read();
+    if (!Array.isArray(db.clientes)) return false;
+    const idx = db.clientes.findIndex((c) => String(c.id) === String(id));
+    if (idx === -1) return false;
+    db.clientes[idx] = { ...db.clientes[idx], ...updatedFields };
+    return this.connection.write(db);
+  }
+
   saveAll(clients) {
     const db = this.connection.read();
     db.clientes = clients;

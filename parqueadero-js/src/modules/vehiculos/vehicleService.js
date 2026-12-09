@@ -1,40 +1,6 @@
 const { SERVICE_TYPES } = require('../../shared/constants');
-const {
-  normalizarPlaca,
-  validarPlaca,
-  mensajePlacaInvalida
-} = require('../../shared/validators/plateValidator');
-const {
-  validarNombrePersona,
-  validarTelefono,
-  validarCedula
-} = require('../../shared/validators/textValidator');
+const { normalizarPlaca, validarPlaca } = require('../../shared/validators/plateValidator');
 const { calcularDiferenciaMinutos, formatearPermanencia } = require('../../shared/utils/dateUtils');
-
-const SERVICIOS_VALIDOS = Object.values(SERVICE_TYPES);
-
-function esSuscripcion(servicio) {
-  return servicio === SERVICE_TYPES.MENSUALIDAD || servicio === SERVICE_TYPES.MEDIA_MENSUALIDAD;
-}
-
-// Si se escribieron datos personales opcionales (fracción / día), también deben ser válidos.
-function validarDatosOpcionales(datosCliente) {
-  if (!datosCliente) return null;
-  const { nombre, cedula, telefono } = datosCliente;
-  if (nombre && String(nombre).trim()) {
-    const v = validarNombrePersona(nombre, 'nombre del cliente');
-    if (!v.ok) return v.mensaje;
-  }
-  if (cedula && String(cedula).trim()) {
-    const v = validarCedula(cedula);
-    if (!v.ok) return v.mensaje;
-  }
-  if (telefono && String(telefono).trim()) {
-    const v = validarTelefono(telefono);
-    if (!v.ok) return v.mensaje;
-  }
-  return null;
-}
 
 class VehicleService {
   constructor(recordRepo, clientRepo, tariffService, clientService) {
@@ -51,41 +17,14 @@ class VehicleService {
   }
 
   registrarEntrada(placa, tipoVehiculo, tipoServicio, datosCliente = null) {
-    const tipoVeh = String(tipoVehiculo || 'CARRO').toUpperCase();
-    if (tipoVeh !== 'CARRO' && tipoVeh !== 'MOTO') {
-      return { exito: false, mensaje: 'Tipo de vehículo inválido.' };
-    }
-    if (tipoServicio && !SERVICIOS_VALIDOS.includes(tipoServicio)) {
-      return { exito: false, mensaje: 'Tipo de servicio inválido.' };
-    }
-
     const placaNorm = normalizarPlaca(placa);
-    if (!placaNorm) {
+    if (!placaNorm || !validarPlaca(placaNorm)) {
       return { exito: false, mensaje: 'Formato de placa inválido o vacío.' };
     }
-    if (!validarPlaca(placaNorm, tipoVeh)) {
-      return { exito: false, mensaje: mensajePlacaInvalida(tipoVeh) };
-    }
 
-    // Primero se rechaza el duplicado para no dejar clientes creados a medias.
-    if (this.recordRepo.findActiveByPlate(placaNorm)) {
-      return { exito: false, mensaje: 'El vehículo ya se encuentra en el parqueadero.' };
-    }
-
-    const errorDatos = validarDatosOpcionales(datosCliente);
-    if (errorDatos) {
-      return { exito: false, mensaje: errorDatos };
-    }
-
-    let servicioAsignado = tipoServicio || SERVICE_TYPES.FRACCION;
-    let cedulaCliente = null;
-    let pagoSuscripcion = 0;
-
-    if (esSuscripcion(servicioAsignado)) {
+    if (tipoServicio === SERVICE_TYPES.MEDIA_MENSUALIDAD || tipoServicio === SERVICE_TYPES.MENSUALIDAD) {
       const yaRegistrado = this.clientRepo.findByPlate(placaNorm);
-      if (yaRegistrado) {
-        cedulaCliente = yaRegistrado.cedula;
-      } else {
+      if (!yaRegistrado) {
         if (!datosCliente || !datosCliente.cedula || !datosCliente.telefono || !datosCliente.nombre) {
           return {
             exito: false,
@@ -95,14 +34,19 @@ class VehicleService {
         const resCliente = this.clientService.registrarCliente({
           ...datosCliente,
           placa: placaNorm,
-          servicio: servicioAsignado
+          servicio: tipoServicio
         });
         if (!resCliente.exito) return resCliente;
-        cedulaCliente = resCliente.cliente.cedula;
-        // El valor de la suscripción nueva se recauda al registrarla.
-        pagoSuscripcion = this.tariffService.calcularTarifa(tipoVeh, servicioAsignado, 0);
       }
-    } else if (servicioAsignado === SERVICE_TYPES.FRACCION) {
+    }
+
+    if (this.recordRepo.findActiveByPlate(placaNorm)) {
+      return { exito: false, mensaje: 'El vehículo ya se encuentra en el parqueadero.' };
+    }
+
+    let servicioAsignado = tipoServicio;
+    let cedulaCliente = datosCliente ? datosCliente.cedula : null;
+    if (!servicioAsignado || servicioAsignado === SERVICE_TYPES.FRACCION) {
       const clienteExistente = this.clientRepo.findByPlate(placaNorm);
       if (clienteExistente && (clienteExistente.estado === 'Activo' || !clienteExistente.estado)) {
         servicioAsignado = clienteExistente.servicio || clienteExistente.tipoSuscripcion || SERVICE_TYPES.MENSUALIDAD;
@@ -111,39 +55,20 @@ class VehicleService {
     }
 
     const nuevoRegistro = {
-      id: `${Date.now()}${Math.floor(Math.random() * 1000)}`,
+      id: Date.now().toString(),
       placa: placaNorm,
-      tipoVehiculo: tipoVeh,
-      tipoServicio: servicioAsignado,
+      tipoVehiculo: (tipoVehiculo || 'CARRO').toUpperCase(),
+      tipoServicio: servicioAsignado || SERVICE_TYPES.FRACCION,
       entrada: new Date().toISOString(),
       salida: null,
       tiempoPermanencia: null,
       cobro: 0,
-      pagoSuscripcion,
       estado: 'Ingresado',
       cedulaCliente
     };
 
     this.recordRepo.create(nuevoRegistro);
     return { exito: true, mensaje: 'Vehículo ingresado con éxito.', registro: nuevoRegistro };
-  }
-
-  _buscarClienteDeRegistro(registro, placaNorm) {
-    return (registro.cedulaCliente && this.clientRepo.findByCedula(registro.cedulaCliente)) ||
-      this.clientRepo.findByPlate(placaNorm) ||
-      null;
-  }
-
-  _calcularCobro(registro, cliente, minutos) {
-    if (esSuscripcion(registro.tipoServicio) && cliente && (cliente.estado === 'Activo' || !cliente.estado)) {
-      return 0;
-    }
-    return this.tariffService.calcularTarifa(
-      registro.tipoVehiculo,
-      registro.tipoServicio,
-      minutos,
-      this.tariffService.obtenerTarifas()
-    );
   }
 
   previsualizarSalida(placa) {
@@ -159,8 +84,30 @@ class VehicleService {
 
     const ahora = new Date();
     const diffMinutos = calcularDiferenciaMinutos(registroActivo.entrada, ahora);
-    const cliente = this._buscarClienteDeRegistro(registroActivo, placaNorm);
-    const cobroPreview = this._calcularCobro(registroActivo, cliente, diffMinutos);
+    const tarifas = this.tariffService.obtenerTarifas();
+
+    let cobroPreview = this.tariffService.calcularTarifa(
+      registroActivo.tipoVehiculo,
+      registroActivo.tipoServicio,
+      diffMinutos,
+      tarifas
+    );
+
+    let cliente = null;
+    if (registroActivo.cedulaCliente) {
+      cliente = this.clientRepo.findByCedula(registroActivo.cedulaCliente);
+    } else {
+      cliente = this.clientRepo.findByPlate(placaNorm);
+    }
+
+    if (
+      (registroActivo.tipoServicio === SERVICE_TYPES.MENSUALIDAD ||
+        registroActivo.tipoServicio === SERVICE_TYPES.MEDIA_MENSUALIDAD) &&
+      cliente &&
+      (cliente.estado === 'Activo' || !cliente.estado)
+    ) {
+      cobroPreview = 0;
+    }
 
     return {
       exito: true,
@@ -168,8 +115,7 @@ class VehicleService {
       cliente,
       ahora: ahora.toISOString(),
       diffMinutos,
-      cobroPreview,
-      toleranciaMinutos: this.tariffService.obtenerTolerancia()
+      cobroPreview
     };
   }
 
@@ -184,8 +130,31 @@ class VehicleService {
     const salidaIso = fechaSalidaCustom ? new Date(fechaSalidaCustom).toISOString() : new Date().toISOString();
     const diffMinutos = calcularDiferenciaMinutos(registro.entrada, salidaIso);
     const tiempoPermanencia = formatearPermanencia(diffMinutos);
-    const cliente = this._buscarClienteDeRegistro(registro, placaNorm);
-    const cobro = this._calcularCobro(registro, cliente, diffMinutos);
+
+    let cobro = 0;
+    let esMensualidadActiva = false;
+
+    if (
+      registro.tipoServicio === SERVICE_TYPES.MENSUALIDAD ||
+      registro.tipoServicio === SERVICE_TYPES.MEDIA_MENSUALIDAD
+    ) {
+      const cliente = this.clientRepo.findByPlate(placaNorm) ||
+        this.clientRepo.findByCedula(registro.cedulaCliente);
+      if (cliente && (cliente.estado === 'Activo' || !cliente.estado)) {
+        esMensualidadActiva = true;
+        cobro = 0;
+      }
+    }
+
+    if (!esMensualidadActiva) {
+      const tarifas = this.tariffService.obtenerTarifas();
+      cobro = this.tariffService.calcularTarifa(
+        registro.tipoVehiculo,
+        registro.tipoServicio,
+        diffMinutos,
+        tarifas
+      );
+    }
 
     const actualizado = {
       ...registro,

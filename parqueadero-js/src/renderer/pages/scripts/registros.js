@@ -11,10 +11,18 @@
   const modalEditSubtitle = document.getElementById('modalEditSubtitle');
   const editPasswordAuth = document.getElementById('editPasswordAuth');
 
-  const esc = (v) => window.escapeHtml(v);
-
   function limpiarMontoNumerico(val) {
     return parseFloat(String(val || '').replace(/[^0-9.]/g, '')) || 0;
+  }
+
+  function escaparHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   async function cargarRegistros() {
@@ -56,33 +64,28 @@
       return;
     }
 
-    // Se construyen las filas fuera del DOM y se insertan de una sola vez (10.000 registros sin congelar la vista).
-    const fragmento = document.createDocumentFragment();
-
     if (tipo === 'tipo1') {
       thead.className = 'table-header-row-6';
       thead.innerHTML = '<div>Placa</div><div>Vehículo</div><div>Servicio</div><div>Entrada</div><div>Salida</div><div>Cobro</div>';
       registros.forEach((r) => {
         const entrada = new Date(r.entrada).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
         const salida = r.salida ? new Date(r.salida).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : 'Adentro';
-        const monto = (r.salida ? Number(r.cobro) || 0 : 0) + (Number(r.pagoSuscripcion) || 0);
-        const cobro = monto ? `${monto.toLocaleString('es-CO')}` : '---';
+        const cobro = r.cobro ? `${r.cobro.toLocaleString('es-CO')}` : '---';
 
         const row = document.createElement('div');
         row.className = 'table-data-row-6';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <div style="font-weight:bold;">${esc(r.placa)}</div>
-          <div>${esc(r.tipoVehiculo)}</div>
-          <div>${esc(String(r.tipoServicio || '').toUpperCase())}</div>
-          <div>${esc(entrada)}</div>
-          <div>${esc(salida)}</div>
-          <div class="fw-bold-blue">${esc(cobro)}</div>
+          <div style="font-weight:bold;">${escaparHtml(r.placa)}</div>
+          <div>${escaparHtml(r.tipoVehiculo)}</div>
+          <div>${escaparHtml(r.tipoServicio.toUpperCase())}</div>
+          <div>${escaparHtml(entrada)}</div>
+          <div>${escaparHtml(salida)}</div>
+          <div class="fw-bold-blue">${escaparHtml(cobro)}</div>
         `;
         row.addEventListener('dblclick', () => abrirModalEdicion(r));
-        fragmento.appendChild(row);
+        tbody.appendChild(row);
       });
-      tbody.appendChild(fragmento);
     } else {
       thead.className = 'table-header-row-7';
       thead.innerHTML = '<div>Placa</div><div>Servicio</div><div>Cliente</div><div>Cédula</div><div>Teléfono</div><div>Vencimiento</div><div>Estado suscripción</div>';
@@ -93,15 +96,15 @@
           telefono: r.telefonoCliente || 'N/A',
           cedula: r.cedulaCliente || 'N/A',
           fechaInicio: r.entrada,
-          fechaVencimiento: new Date(new Date(r.entrada).getTime() + (r.tipoServicio === 'media_mensualidad' ? 15 : 30) * 24 * 60 * 60 * 1000).toISOString()
+          fechaVencimiento: new Date(new Date(r.entrada).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
         };
 
-        const nomServicio = String(r.tipoServicio || '').replace(/_/g, ' ').toUpperCase();
+        const nomServicio = r.tipoServicio.replace('_', ' ').toUpperCase();
         const estadoInfo = cliente.estadoCalculado || { alDia: true, mesesPendientes: 0, texto: 'Al día' };
 
         const badgeHtml = estadoInfo.alDia
-          ? `<span class="badge-status badge-al-dia" title="${esc(estadoInfo.texto)}"><span class="status-dot dot-green"></span> Al día</span>`
-          : `<span class="badge-status badge-pendiente" title="${esc(estadoInfo.diasVencido)} días vencido"><span class="status-dot dot-red"></span> Pendiente (${esc(estadoInfo.mesesPendientes)} ${estadoInfo.mesesPendientes === 1 ? 'mes' : 'meses'})</span>`;
+          ? `<span class="badge-status badge-al-dia" title="${estadoInfo.texto}"><span class="status-dot dot-green"></span> Al día</span>`
+          : `<span class="badge-status badge-pendiente" title="${estadoInfo.diasVencido} días vencido"><span class="status-dot dot-red"></span> Pendiente (${estadoInfo.mesesPendientes} ${estadoInfo.mesesPendientes === 1 ? 'mes' : 'meses'})</span>`;
 
         const fechaVencText = cliente.fechaVencimiento
           ? new Date(cliente.fechaVencimiento).toLocaleDateString('es-CO')
@@ -111,18 +114,17 @@
         row.className = 'table-data-row-7';
         row.style.cursor = 'pointer';
         row.innerHTML = `
-          <div style="font-weight:bold;">${esc(r.placa)}</div>
-          <div>${esc(nomServicio)}</div>
-          <div>${esc(cliente.nombre || 'No reg.')}</div>
-          <div>${esc(cliente.cedula || r.cedulaCliente || 'N/A')}</div>
-          <div>${esc(cliente.telefono || 'N/A')}</div>
-          <div>${esc(fechaVencText)}</div>
+          <div style="font-weight:bold;">${escaparHtml(r.placa)}</div>
+          <div>${escaparHtml(nomServicio)}</div>
+          <div>${escaparHtml(cliente.nombre || 'No reg.')}</div>
+          <div>${escaparHtml(cliente.cedula || r.cedulaCliente || 'N/A')}</div>
+          <div>${escaparHtml(cliente.telefono || 'N/A')}</div>
+          <div>${escaparHtml(fechaVencText)}</div>
           <div>${badgeHtml}</div>
         `;
         row.addEventListener('dblclick', () => abrirModalEdicion(r));
-        fragmento.appendChild(row);
+        tbody.appendChild(row);
       });
-      tbody.appendChild(fragmento);
     }
   }
 
@@ -266,7 +268,10 @@
       window.mostrarNotificacion('⚠️ Ingrese la contraseña para autorizar eliminación.', true);
       return;
     }
-    if (!confirm('¿Está seguro de eliminar permanentemente este registro?')) return;
+    const confirmadoDel = window.mostrarConfirmacion
+      ? await window.mostrarConfirmacion('¿Está seguro de eliminar permanentemente este registro?', { titulo: 'Eliminar registro' })
+      : false;
+    if (!confirmadoDel) return;
 
     const res = await window.parkingAPI.reports.deleteRecord(registroEditandoId, passIngresada);
     if (res && res.exito) {
@@ -278,8 +283,6 @@
     }
   });
 
-  // Imprimir informe: genera el ticket de ganancias del día. Siempre se muestra la
-  // vista previa en pantalla; si hay impresora conectada además se envía a imprimir.
   document.getElementById('btnImprimir').addEventListener('click', async () => {
     try {
       await window.parkingAPI.reports.registerReportIncome();
@@ -287,29 +290,39 @@
       console.error('Error registrando ganancias de informe:', e);
     }
 
-    let res = null;
+    // DF-04 & DF-05: Mostrar previsualización siempre, haya o no impresora conectada
     try {
-      res = await window.parkingAPI.reports.getDailySummary();
-    } catch (e) {
-      res = null;
+      const res = await window.parkingAPI.reports.getDailySummaryTicket();
+      if (res && res.ok && res.resumen && window.TicketsUI && window.TicketsUI.mostrarTicketGananciasDia) {
+        window.TicketsUI.mostrarTicketGananciasDia(res.resumen, () => {
+          try {
+            if (window.PrinterService && !window.PrinterService.estaConectada()) {
+              window.mostrarNotificacion({
+                tipo: 'printer',
+                titulo: 'Impresora no conectada',
+                mensaje: 'No hay impresora conectada. Puede consultar la previsualización o guardar en PDF.'
+              });
+            }
+            window.print();
+          } catch (printErr) {
+            window.mostrarNotificacion({
+              tipo: 'printer',
+              titulo: 'Error al imprimir',
+              mensaje: 'Falló el envío a impresora; la previsualización permanece disponible.'
+            });
+          }
+        });
+      }
+    } catch (err) {
+      console.error('Error generando previsualización del ticket:', err);
     }
-    if (!res || !res.ok) {
+
+    if (window.PrinterService && !window.PrinterService.estaConectada()) {
       window.mostrarNotificacion({
-        tipo: 'error',
-        titulo: 'Informe no disponible',
-        mensaje: (res && res.mensaje) || 'No se pudo generar el informe de ganancias del día.'
+        tipo: 'printer',
+        titulo: 'Impresora no conectada',
+        mensaje: 'No hay impresora física conectada. Se muestra la previsualización en pantalla.'
       });
-      return;
-    }
-
-    const printer = window.PrinterService;
-    const hayImpresora = Boolean(printer && printer.estaConectada());
-    window.TicketsUI.mostrarTicketInforme(res.resumen, (resumen) => {
-      if (printer) printer.imprimirInformeDia(resumen);
-    }, { sinImpresora: !hayImpresora });
-
-    if (printer) {
-      await printer.imprimirInformeDia(res.resumen);
     }
   });
 
@@ -320,7 +333,13 @@
       return;
     }
 
-    if (confirm('⚠️ ADVERTENCIA: Esta acción guardará las ganancias finales del día en el histórico mensual y vaciará los registros diarios para un nuevo día. ¿Desea continuar?')) {
+    const confirmadoVaciar = window.mostrarConfirmacion
+      ? await window.mostrarConfirmacion(
+          '⚠️ ADVERTENCIA: Esta acción guardará las ganancias finales del día en el histórico mensual y limpiará los registros cobrados (conservando vehículos adentro y mensualidades). ¿Desea continuar?',
+          { titulo: 'Confirmar cierre del día' }
+        )
+      : false;
+    if (confirmadoVaciar) {
       try {
         const res = await window.parkingAPI.reports.clearDailyRecords(pass);
         if (res && res.exito) {

@@ -1,21 +1,25 @@
 (function () {
   window.iniciarReloj('fechaActual', 'horaActual');
 
-  const esc = (v) => window.escapeHtml(v);
-  const MAX_CHARS = 50;
-  let ultimaConsultaUsuarios = 0;
   const modalEditar = document.getElementById('modalEditarUsuario');
   const modalNuevo = document.getElementById('modalNuevoUsuario');
 
+  function escaparHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   async function renderizarTarjetasUsuarios(filtro = '') {
     const contenedor = document.getElementById('contenedorTarjetasUsuarios');
-    const consultaId = ++ultimaConsultaUsuarios;
+    contenedor.innerHTML = '';
 
     try {
       const res = await window.parkingAPI.users.list(filtro);
-      // Si el usuario siguió escribiendo, se descarta esta respuesta antigua.
-      if (consultaId !== ultimaConsultaUsuarios) return;
-      contenedor.innerHTML = '';
       const usuariosFiltrados = (res && res.usuarios) || [];
 
       if (usuariosFiltrados.length === 0) {
@@ -36,17 +40,22 @@
 
       usuariosFiltrados.forEach((u) => {
         const nombreMostrar = u.nombre || u.usuario || 'Usuario';
-        const iniciales = nombreMostrar.split(' ').filter(Boolean).map((p) => p[0]).join('').substring(0, 2).toUpperCase() || 'U';
+        const iniciales = nombreMostrar.split(' ').map((p) => p[0]).join('').substring(0, 2).toUpperCase() || 'U';
+        const escNombre = escaparHtml(nombreMostrar);
+        const escUsuario = escaparHtml(u.usuario);
+        const escTel = escaparHtml(u.telefono || 'No registrado');
+        const escCedula = escaparHtml(u.cedula || '');
+        const escIniciales = escaparHtml(iniciales);
 
         const tarjeta = document.createElement('div');
         tarjeta.className = 'user-card';
         tarjeta.innerHTML = `
           <div class="user-card-header">
             <div class="user-avatar-badge">
-              <div class="user-avatar">${esc(iniciales)}</div>
+              <div class="user-avatar">${escIniciales}</div>
               <div>
-                <div class="user-name-title">${esc(nombreMostrar)}</div>
-                <div style="font-size: 12px; color: #64748b; margin-top: 2px;">@${esc(u.usuario)}</div>
+                <div class="user-name-title">${escNombre}</div>
+                <div style="font-size: 12px; color: #64748b; margin-top: 2px;">@${escUsuario}</div>
               </div>
             </div>
             <span class="user-status-pill">Activo</span>
@@ -55,18 +64,18 @@
             <div class="user-detail-row">
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
               <span class="user-detail-label">Usuario:</span>
-              <span class="user-detail-val">${esc(u.usuario)}</span>
+              <span class="user-detail-val">${escUsuario}</span>
             </div>
             <div class="user-detail-row">
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
               <span class="user-detail-label">Teléfono:</span>
-              <span class="user-detail-val">${esc(u.telefono || 'No registrado')}</span>
+              <span class="user-detail-val">${escTel}</span>
             </div>
             ${u.cedula && u.cedula !== u.usuario ? `
             <div class="user-detail-row">
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="17" y2="12"></line></svg>
               <span class="user-detail-label">Cédula:</span>
-              <span class="user-detail-val">${esc(u.cedula)}</span>
+              <span class="user-detail-val">${escCedula}</span>
             </div>` : ''}
           </div>
           <div class="user-card-footer">
@@ -103,33 +112,6 @@
   document.getElementById('btnCerrarModalEdit').addEventListener('click', cerrarModalEdicion);
   document.getElementById('btnCancelarEdit').addEventListener('click', cerrarModalEdicion);
 
-  // Límite de 50 caracteres en todos los campos de usuario.
-  ['editNombre', 'editUsuario', 'editTelefono', 'editNuevaPass', 'editConfirmarPass', 'editAdminPass',
-    'nuevoNombre', 'nuevoUsuario', 'nuevoTelefono', 'nuevoPassword', 'nuevoPasswordConfirm', 'nuevoAdminPass']
-    .forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.setAttribute('maxlength', String(MAX_CHARS));
-      el.addEventListener('input', () => {
-        if (el.value.length >= MAX_CHARS) {
-          el.value = el.value.slice(0, MAX_CHARS);
-          window.mostrarNotificacion({
-            tipo: 'warning',
-            titulo: 'Límite de caracteres alcanzado',
-            mensaje: `Máximo ${MAX_CHARS} caracteres por campo.`
-          });
-        }
-      });
-    });
-
-  function avisarNoCoinciden() {
-    window.mostrarNotificacion({
-      tipo: 'warning',
-      titulo: 'Las contraseñas no coinciden',
-      mensaje: 'La contraseña y su confirmación deben ser iguales.'
-    });
-  }
-
   document.getElementById('btnGuardarEdit').addEventListener('click', async () => {
     const payload = {
       usuarioOriginal: document.getElementById('editUsuarioOriginal').value,
@@ -140,11 +122,6 @@
       confirmPass: document.getElementById('editConfirmarPass').value,
       adminPassword: document.getElementById('editAdminPass').value.trim()
     };
-
-    if ((payload.nuevaPass || payload.confirmPass) && payload.nuevaPass !== payload.confirmPass) {
-      avisarNoCoinciden();
-      return;
-    }
 
     const res = await window.parkingAPI.users.update(payload);
     if (res && res.exito) {
@@ -174,7 +151,13 @@
       return;
     }
 
-    if (!confirm(`¿Está totalmente seguro de eliminar la cuenta de ${usuarioOriginal}? Esta acción no se puede deshacer.`)) {
+    const confirmadoUser = window.mostrarConfirmacion
+      ? await window.mostrarConfirmacion(
+          `¿Está totalmente seguro de eliminar la cuenta de ${usuarioOriginal}? Esta acción no se puede deshacer.`,
+          { titulo: 'Eliminar usuario' }
+        )
+      : false;
+    if (!confirmadoUser) {
       return;
     }
 
@@ -221,11 +204,6 @@
       adminPassword: document.getElementById('nuevoAdminPass').value.trim()
     };
 
-    if (payload.password && payload.password !== payload.confirmPassword) {
-      avisarNoCoinciden();
-      return;
-    }
-
     const res = await window.parkingAPI.users.createAdmin(payload);
     if (res && res.exito) {
       window.mostrarNotificacion({ tipo: 'success', titulo: 'Usuario creado', mensaje: res.mensaje });
@@ -240,11 +218,8 @@
     }
   });
 
-  let busquedaTimer = null;
   document.getElementById('buscarUsuario').addEventListener('input', (e) => {
-    clearTimeout(busquedaTimer);
-    const valor = e.target.value;
-    busquedaTimer = setTimeout(() => renderizarTarjetasUsuarios(valor), 150);
+    renderizarTarjetasUsuarios(e.target.value);
   });
 
   document.addEventListener('DOMContentLoaded', () => renderizarTarjetasUsuarios());

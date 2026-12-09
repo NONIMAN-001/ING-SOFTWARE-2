@@ -159,7 +159,7 @@ class DatabaseConnection {
       const serialized = JSON.stringify(data, null, 4);
       const payload = this._encrypt(serialized);
       const tempPath = `${this.dbPath}.tmp`;
-      fs.writeFileSync(tempPath, payload, 'utf8');
+      fs.writeFileSync(tempPath, payload, { encoding: 'utf8', mode: 0o600 });
       fs.renameSync(tempPath, this.dbPath);
       return true;
     } catch (err) {
@@ -170,6 +170,32 @@ class DatabaseConnection {
 
   createBackup(tag = 'manual') {
     return this.backupManager.createBackup(this.dbPath, tag);
+  }
+
+  restoreLatestBackup() {
+    const backups = this.backupManager.listBackups();
+    if (!backups || backups.length === 0) {
+      return { exito: false, mensaje: 'No existen respaldos disponibles para restaurar.' };
+    }
+    for (const backupFile of backups) {
+      try {
+        const raw = fs.readFileSync(backupFile, 'utf8');
+        const parsed = this._decrypt(raw);
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.usuarios)) {
+          const { data } = migrateData(parsed);
+          const ok = this.write(data);
+          if (ok) {
+            return { exito: true, archivoRestaurado: backupFile };
+          }
+        }
+      } catch (err) {
+        logError('database', 'restoreLatestBackup', err);
+      }
+    }
+    return {
+      exito: false,
+      mensaje: 'No se pudo descifrar o validar ningún respaldo (verifique que db.key corresponda al usuario/equipo).'
+    };
   }
 }
 

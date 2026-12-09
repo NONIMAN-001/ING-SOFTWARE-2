@@ -52,19 +52,20 @@
       return;
     }
 
-    cierresActuales.forEach((c) => {
+      cierresActuales.forEach((c) => {
       const diaTexto = c.dia || (c.fecha ? new Date(c.fecha).toLocaleDateString('es-CO', {
         weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit'
       }) : 'Día cerrado');
-      const cantidadVehiculos = c.cantidadVehiculos || 0;
-      const vehiculosCobrados = c.vehiculosCobrados || cantidadVehiculos;
+      const cantidadVehiculos = Number(c.cantidadVehiculos) || 0;
+      const vehiculosCobrados = Number(c.vehiculosCobrados) || cantidadVehiculos;
       const ganancia = Number(c.gananciaTotal) || Number(c.gananciasFinales) || 0;
+      const escDia = String(diaTexto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
       tbody.innerHTML += `
         <div class="table-row-mes">
           <div class="badge-dia">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            ${diaTexto}
+            ${escDia}
           </div>
           <div style="font-weight: 600;">${cantidadVehiculos} vehículos</div>
           <div>${vehiculosCobrados} cobrados</div>
@@ -130,7 +131,10 @@
       ? '⚠️ ADVERTENCIA: ¿Está seguro de eliminar TODOS los registros de todos los meses del historial? Esta acción no se puede deshacer.'
       : `⚠️ ADVERTENCIA: ¿Está seguro de eliminar los registros del mes ${mes}/${anio}?`;
 
-    if (confirm(mensajeConfirm)) {
+    const confirmado = window.mostrarConfirmacion
+      ? await window.mostrarConfirmacion(mensajeConfirm, { titulo: 'Confirmar eliminación' })
+      : false;
+    if (confirmado) {
       try {
         const res = await window.parkingAPI.reports.deleteMonthlyClosures(tipo, mes, anio, pass);
         if (res && res.exito) {

@@ -1,5 +1,6 @@
 (function () {
   let placaConsultada = null;
+  let registroConsultado = null;
 
   window.iniciarReloj('fechaActual', 'horaActual');
   if (window.inicializarEstadoImpresoraUI) {
@@ -8,6 +9,7 @@
 
   function limpiarPantalla() {
     placaConsultada = null;
+    registroConsultado = null;
     document.getElementById('buscarPlaca').value = '';
     document.getElementById('tipoVehiculoVal').textContent = '---';
     document.getElementById('tipoServicioVal').textContent = '---';
@@ -23,6 +25,9 @@
     btnCobrar.disabled = true;
     btnCobrar.style.opacity = '0.5';
     btnCobrar.style.cursor = 'not-allowed';
+
+    const btnRenovar = document.getElementById('btnRenovarSuscripcion');
+    if (btnRenovar) btnRenovar.style.display = 'none';
 
     document.getElementById('buscarPlaca').focus();
   }
@@ -78,10 +83,17 @@
       }
 
       placaConsultada = reg.placa;
+      registroConsultado = reg;
       const btnCobrar = document.getElementById('btnCobrar');
       btnCobrar.disabled = false;
       btnCobrar.style.opacity = '1';
       btnCobrar.style.cursor = 'pointer';
+
+      const btnRenovar = document.getElementById('btnRenovarSuscripcion');
+      if (btnRenovar) {
+        const esSuscripcion = reg.tipoServicio === 'mensualidad' || reg.tipoServicio === 'media_mensualidad';
+        btnRenovar.style.display = esSuscripcion ? 'inline-flex' : 'none';
+      }
     } catch (err) {
       window.mostrarNotificacion({
         tipo: 'error',
@@ -96,6 +108,42 @@
       document.getElementById('btnBuscar').click();
     }
   });
+
+  const btnRenovarEl = document.getElementById('btnRenovarSuscripcion');
+  if (btnRenovarEl) {
+    btnRenovarEl.addEventListener('click', async () => {
+      if (!placaConsultada || !registroConsultado) return;
+      try {
+        const res = await window.parkingAPI.vehicles.renewSubscription({
+          placa: placaConsultada,
+          tipoVehiculo: registroConsultado.tipoVehiculo,
+          tipoServicio: registroConsultado.tipoServicio
+        });
+
+        if (res && res.exito) {
+          const nuevaFecha = new Date(res.fechaVencimiento).toLocaleDateString('es-CO');
+          window.mostrarNotificacion({
+            tipo: 'success',
+            titulo: 'Renovación exitosa',
+            mensaje: `Suscripción renovada por $${(res.cobro || 0).toLocaleString('es-CO')}. Nueva vigencia hasta ${nuevaFecha}.`
+          });
+          document.getElementById('cobroTotalVal').textContent = `$${(res.cobro || 0).toLocaleString('es-CO')}`;
+        } else {
+          window.mostrarNotificacion({
+            tipo: 'error',
+            titulo: 'Error en renovación',
+            mensaje: (res && res.mensaje) || 'No se pudo renovar la suscripción.'
+          });
+        }
+      } catch (err) {
+        window.mostrarNotificacion({
+          tipo: 'error',
+          titulo: 'Error del sistema',
+          mensaje: 'No se pudo renovar la suscripción.'
+        });
+      }
+    });
+  }
 
   document.getElementById('btnCobrar').addEventListener('click', async () => {
     if (!placaConsultada) return;

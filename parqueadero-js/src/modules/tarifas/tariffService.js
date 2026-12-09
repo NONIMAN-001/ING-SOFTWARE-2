@@ -1,20 +1,9 @@
 const {
   FRACTION_DURATION_MINUTES,
   FRACTION_TOLERANCE_MINUTES,
-  MIN_TOLERANCE_MINUTES,
-  MAX_TOLERANCE_MINUTES,
   SERVICE_TYPES
 } = require('../../shared/constants');
-const { validarTarifa, validarTolerancia } = require('../../shared/validators/tariffValidator');
-
-const TIPOS = ['CARRO', 'MOTO'];
-const CAMPOS = ['fraccion', 'dia', 'media_mensualidad', 'mensualidad'];
-const NOMBRES_CAMPO = {
-  fraccion: 'fracción',
-  dia: 'día',
-  media_mensualidad: 'media mensualidad',
-  mensualidad: 'mensualidad'
-};
+const { validarTarifa } = require('../../shared/validators/tariffValidator');
 
 class TariffService {
   constructor(tariffRepo, authService, configRepo = null) {
@@ -27,47 +16,90 @@ class TariffService {
     return this.tariffRepo.getAll();
   }
 
-  obtenerTolerancia() {
-    if (!this.configRepo) return FRACTION_TOLERANCE_MINUTES;
-    const config = this.configRepo.getConfig() || {};
-    return validarTolerancia(config.toleranciaMinutos)
-      ? Number(config.toleranciaMinutos)
-      : FRACTION_TOLERANCE_MINUTES;
+  obtenerTiempoGracia() {
+    if (this.configRepo) {
+      const cfg = this.configRepo.getConfig();
+      const val = cfg && cfg.tiempoGraciaMinutos;
+      if (val !== undefined && val !== null && val !== '') {
+        const num = Number(val);
+        if (Number.isInteger(num) && num >= 0 && num <= 59) {
+          return num;
+        }
+      }
+    }
+    return FRACTION_TOLERANCE_MINUTES;
   }
 
-  // Valida todos los campos antes de escribir: si uno solo es inválido no se guarda nada.
-  actualizarTarifas(nuevasTarifas, passwordAdmin, toleranciaMinutos = undefined) {
+  validarTiempoGracia(valor) {
+    if (valor === undefined || valor === null || valor === '') return false;
+    if (typeof valor === 'boolean' || Array.isArray(valor)) return false;
+    const num = Number(valor);
+    return Number.isInteger(num) && num >= 0 && num <= 59;
+  }
+
+  _sanitizarVehiculoTarifas(inputVehiculo) {
+    const f15 = inputVehiculo.fraccion15 ?? inputVehiculo.fraccion;
+    const f30 = inputVehiculo.fraccion30 ?? inputVehiculo.fraccion;
+    const f45 = inputVehiculo.fraccion45 ?? inputVehiculo.fraccion;
+    const f60 = inputVehiculo.fraccion60 ?? inputVehiculo.fraccion;
+
+    const campos = {
+      fraccion15: f15,
+      fraccion30: f30,
+      fraccion45: f45,
+      fraccion60: f60,
+      dia: inputVehiculo.dia,
+      media_mensualidad: inputVehiculo.media_mensualidad,
+      mensualidad: inputVehiculo.mensualidad
+    };
+
+    for (const [nombre, valor] of Object.entries(campos)) {
+      if (!validarTarifa(valor)) {
+        return {
+          ok: false,
+          mensaje: `Valor de tarifa inválido para ${nombre}. Debe ser un entero positivo.`
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      tarifa: {
+        fraccion15: Number(f15),
+        fraccion30: Number(f30),
+        fraccion45: Number(f45),
+        fraccion60: Number(f60),
+        fraccion: Number(f60),
+        dia: Number(inputVehiculo.dia),
+        media_mensualidad: Number(inputVehiculo.media_mensualidad),
+        mensualidad: Number(inputVehiculo.mensualidad)
+      }
+    };
+  }
+
+  actualizarTarifas(nuevasTarifas, passwordAdmin, tiempoGraciaMinutos = null) {
     if (!this.authService.verificarPasswordAdmin(passwordAdmin)) {
       return { exito: false, mensaje: 'Contraseña de autorización incorrecta.' };
     }
 
-    for (const tipo of TIPOS) {
+    const sanitizadas = {};
+    for (const tipo of ['CARRO', 'MOTO']) {
       if (!nuevasTarifas || !nuevasTarifas[tipo]) {
         return { exito: false, mensaje: `Faltan tarifas para ${tipo}.` };
       }
-      for (const campo of CAMPOS) {
-        if (!validarTarifa(nuevasTarifas[tipo][campo])) {
-          return {
-            exito: false,
-            mensaje: `La tarifa de ${NOMBRES_CAMPO[campo]} para ${tipo} debe ser un número entero mayor a 0, sin letras ni signos.`
-          };
-        }
+      const res = this._sanitizarVehiculoTarifas(nuevasTarifas[tipo]);
+      if (!res.ok) {
+        return { exito: false, mensaje: `${tipo}: ${res.mensaje}` };
       }
+      sanitizadas[tipo] = res.tarifa;
     }
 
-    const cambiaTolerancia = toleranciaMinutos !== undefined && toleranciaMinutos !== null && toleranciaMinutos !== '';
-    if (cambiaTolerancia && !validarTolerancia(toleranciaMinutos)) {
-      return {
-        exito: false,
-        mensaje: `El tiempo de prórroga debe ser un número entero entre ${MIN_TOLERANCE_MINUTES} y ${MAX_TOLERANCE_MINUTES} minutos.`
-      };
-    }
-
-    const sanitizadas = {};
-    for (const tipo of TIPOS) {
-      sanitizadas[tipo] = {};
-      for (const campo of CAMPOS) {
-        sanitizadas[tipo][campo] = Number(String(nuevasTarifas[tipo][campo]).trim());
+    if (tiempoGraciaMinutos !== null && tiempoGraciaMinutos !== undefined) {
+      if (!this.validarTiempoGracia(tiempoGraciaMinutos)) {
+        return {
+          exito: false,
+          mensaje: 'El tiempo de gracia debe ser un número entero entre 0 y 59 minutos.'
+        };
       }
     }
 
@@ -76,59 +108,74 @@ class TariffService {
       return { exito: false, mensaje: 'Ocurrió un problema escribiendo en la base de datos.' };
     }
 
-    if (cambiaTolerancia && this.configRepo) {
-      const okTol = this.configRepo.updateConfig({ toleranciaMinutos: Number(String(toleranciaMinutos).trim()) });
-      if (!okTol) {
-        return { exito: false, mensaje: 'Las tarifas se guardaron, pero no se pudo guardar el tiempo de prórroga.' };
-      }
+    if (this.configRepo && tiempoGraciaMinutos !== null && tiempoGraciaMinutos !== undefined) {
+      this.configRepo.updateConfig({ tiempoGraciaMinutos: Number(tiempoGraciaMinutos) });
     }
 
-    return { exito: true, tarifas: sanitizadas, toleranciaMinutos: this.obtenerTolerancia() };
+    return {
+      exito: true,
+      tarifas: sanitizadas,
+      tiempoGraciaMinutos: this.obtenerTiempoGracia()
+    };
   }
 
-  /**
-   * Calcula el valor a cobrar.
-   * - Dentro del tiempo de prórroga (minutos <= tolerancia) el cobro de fracción o día es $0.
-   * - Fracción: se cobra por hora; los minutos sobrantes mayores a la tolerancia suman otra fracción.
-   */
   calcularTarifa(
     tipoVehiculo,
     tipoServicio,
     minutos,
     tarifasCustom = null,
     duracionFraccion = FRACTION_DURATION_MINUTES,
-    toleranciaCustom = null
+    tiempoGraciaOverride = null
   ) {
     const tarifas = tarifasCustom || this.tariffRepo.getAll();
     const precios = tarifas ? tarifas[tipoVehiculo] : null;
     if (!precios) return 0;
 
-    const tolerancia = toleranciaCustom !== null && toleranciaCustom !== undefined
-      ? Number(toleranciaCustom)
-      : this.obtenerTolerancia();
-    const mins = Math.max(0, Math.floor(Number(minutos) || 0));
-    const esFraccion = tipoServicio === SERVICE_TYPES.FRACCION || tipoServicio === 'COMUN';
+    const tiempoGracia =
+      tiempoGraciaOverride !== null && tiempoGraciaOverride !== undefined
+        ? Number(tiempoGraciaOverride)
+        : this.obtenerTiempoGracia();
+    const mins = Math.max(0, Number(minutos) || 0);
 
-    if ((esFraccion || tipoServicio === SERVICE_TYPES.DIA) && mins <= tolerancia) {
-      return 0;
-    }
-
-    if (esFraccion) {
-      let cantidadFracciones = Math.floor(mins / duracionFraccion);
-      const minutosSobrantes = mins % duracionFraccion;
-
-      if (minutosSobrantes > tolerancia) {
-        cantidadFracciones += 1;
+    if (tipoServicio === SERVICE_TYPES.FRACCION || tipoServicio === 'COMUN') {
+      if (mins <= tiempoGracia) {
+        return 0;
       }
 
-      if (cantidadFracciones === 0) {
-        cantidadFracciones = 1;
+      const p15 = Number(precios.fraccion15 ?? precios.fraccion ?? 0);
+      const p30 = Number(precios.fraccion30 ?? p15);
+      const p45 = Number(precios.fraccion45 ?? p30);
+      const p60 = Number(precios.fraccion60 ?? precios.fraccion ?? p45);
+
+      const horasCompletas = Math.floor(mins / duracionFraccion);
+      const sobrantes = mins % duracionFraccion;
+      let total = horasCompletas * p60;
+
+      if (horasCompletas > 0 && sobrantes <= tiempoGracia) {
+        return total;
       }
 
-      return cantidadFracciones * (precios.fraccion || 0);
+      if (sobrantes > 0) {
+        if (duracionFraccion === 60) {
+          if (sobrantes <= 15) total += p15;
+          else if (sobrantes <= 30) total += p30;
+          else if (sobrantes <= 45) total += p45;
+          else total += p60;
+        } else {
+          total += p60;
+        }
+      }
+
+      return total;
     }
 
-    if (tipoServicio === SERVICE_TYPES.DIA) return precios.dia || 0;
+    if (tipoServicio === SERVICE_TYPES.DIA) {
+      if (mins <= tiempoGracia) {
+        return 0;
+      }
+      return precios.dia || 0;
+    }
+
     if (tipoServicio === SERVICE_TYPES.MEDIA_MENSUALIDAD) return precios.media_mensualidad || 0;
     if (tipoServicio === SERVICE_TYPES.MENSUALIDAD) return precios.mensualidad || 0;
 
