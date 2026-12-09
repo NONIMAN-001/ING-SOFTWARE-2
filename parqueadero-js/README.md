@@ -2,6 +2,15 @@
 
 Sistema de gestión y cobro de parqueadero para vehículos (`CARRO` y `MOTO`) desarrollado con **Electron**, **Node.js**, **HTML5**, **CSS3** y **JavaScript**, reestructurado con arquitectura modular, aislamiento de contexto (`contextBridge`), base de datos cifrada en `AppData` y suite de pruebas automatizadas.
 
+## Descarga
+Versión actual: **v2.1.0** para Windows 10/11 (64 bits). No requiere instalar Node.js ni otras dependencias.
+
+- **[Descargar instalador (recomendado)](https://github.com/NONIMAN-001/ING-SOFTWARE-2/releases/download/v2.1.0/Parking.La.Primera.Setup.2.1.0.exe)**: crea accesos directos en el escritorio y el menú Inicio.
+- **[Descargar versión portable](https://github.com/NONIMAN-001/ING-SOFTWARE-2/releases/download/v2.1.0/Parking.La.Primera.2.1.0.exe)**: se ejecuta sin instalar.
+- [Ver todas las versiones](https://github.com/NONIMAN-001/ING-SOFTWARE-2/releases)
+
+> Si Windows muestra **"Windows protegió su PC"**, haz clic en *Más información → Ejecutar de todas formas* (el ejecutable no tiene firma digital).
+
 ## Tecnologías utilizadas
 - **Electron** (`^45.7.0`) + **`@electron/fuses`** (`^2.1.3`)
 - **JavaScript (CommonJS / ES2022)**, **HTML5**, **CSS3**

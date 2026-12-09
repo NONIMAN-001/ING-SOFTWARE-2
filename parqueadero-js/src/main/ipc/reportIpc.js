@@ -13,6 +13,15 @@ function registerReportIpc({ reportService, authService }) {
     }
   });
 
+  ipcMain.handle('reports:daily-summary', async () => {
+    try {
+      return { ok: true, resumen: reportService.obtenerResumenDia() };
+    } catch (err) {
+      logError('reportIpc', 'reports:daily-summary', err);
+      return { ok: false, mensaje: 'Error al generar el resumen de ganancias del día.' };
+    }
+  });
+
   ipcMain.handle('reports:get-history', async (event, { tipo } = {}) => {
     try {
       if (!isTrustedIpcSender(event) || !isAuthorizedSession(authService).ok) {
