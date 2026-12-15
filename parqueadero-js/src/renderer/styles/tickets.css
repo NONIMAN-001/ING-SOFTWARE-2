@@ -294,3 +294,37 @@
     margin: 0;
   }
 }
+
+/* ==========================================================================
+   Ticket de ganancias del día
+   ========================================================================== */
+.ticket-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #001299;
+  margin: 4px 0 6px;
+}
+
+.ticket-row-subtotal {
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 6px;
+  margin-top: 4px;
+}
+
+.ticket-preview-note {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  text-align: center;
+  margin-top: 10px;
+}
+
+#ticketModalOverlay .ticket-card {
+  max-height: 92vh;
+  overflow-y: auto;
+}

@@ -1,6 +1,6 @@
 {
   "name": "parqueadero-js",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "description": "Sistema de gestión y ventas para parqueadero - Parking La Primera (Arquitectura Modular v2.0)",
   "main": "src/main/main.js",
   "author": "Kevin Angarita, Juan Bohorquez",
@@ -65,7 +65,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Parqueadero-Setup-2.0.exe"
+      "artifactName": "Parking.La.Primera.Setup.${version}.exe"
     }
   }
 }

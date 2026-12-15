@@ -2,9 +2,12 @@ const { ROLES, MAX_LOGIN_ATTEMPTS, LOGIN_LOCKOUT_MS } = require('../../shared/co
 const { hashPassword, verifyPasswordHash } = require('../../shared/utils/hashUtils');
 
 class AuthService {
-  constructor(userRepo, configRepo) {
+  constructor(userRepo, configRepo, { maxIntentos = MAX_LOGIN_ATTEMPTS, bloqueoMs = LOGIN_LOCKOUT_MS, now = () => Date.now() } = {}) {
     this.userRepo = userRepo;
     this.configRepo = configRepo;
+    this.maxIntentos = maxIntentos;
+    this.bloqueoMs = bloqueoMs;
+    this.now = now;
     this.sesionActiva = null;
   }
 
@@ -17,54 +20,72 @@ class AuthService {
     return { ok: true };
   }
 
+  // El estado de bloqueo se guarda en la configuración cifrada para que sobreviva
+  // a reinicios de la aplicación.
   obtenerEstadoBloqueoLogin() {
     const config = this.configRepo.getConfig();
     const state = (config && config.loginLockout) || { attempts: 0, lockedUntil: null };
-    const ahora = Date.now();
+    const ahora = this.now();
     if (state.lockedUntil && ahora < Number(state.lockedUntil)) {
+      const restanteMs = Number(state.lockedUntil) - ahora;
       return {
         bloqueado: true,
         lockedUntil: Number(state.lockedUntil),
-        restanteSegundos: Math.ceil((Number(state.lockedUntil) - ahora) / 1000),
-        intentos: Number(state.attempts) || MAX_LOGIN_ATTEMPTS
+        bloqueadoHasta: Number(state.lockedUntil),
+        restanteMs,
+        restanteSegundos: Math.ceil(restanteMs / 1000),
+        intentos: Number(state.attempts) || this.maxIntentos
       };
     }
     if (state.lockedUntil && ahora >= Number(state.lockedUntil)) {
       this.configRepo.updateConfig({ loginLockout: { attempts: 0, lockedUntil: null } });
+      state.attempts = 0;
     }
     return {
       bloqueado: false,
       lockedUntil: null,
+      bloqueadoHasta: 0,
+      restanteMs: 0,
       restanteSegundos: 0,
       intentos: Number(state.attempts) || 0
     };
   }
 
-  _registrarIntentoFallido() {
+  estadoBloqueo() {
+    const { bloqueado, restanteMs, bloqueadoHasta } = this.obtenerEstadoBloqueoLogin();
+    return { bloqueado, restanteMs, bloqueadoHasta };
+  }
+
+  _registrarFallo(mensaje) {
     const estadoActual = this.obtenerEstadoBloqueoLogin();
     const nuevosIntentos = (estadoActual.intentos || 0) + 1;
 
-    if (nuevosIntentos >= MAX_LOGIN_ATTEMPTS) {
-      const lockedUntil = Date.now() + LOGIN_LOCKOUT_MS;
+    // Al alcanzar el máximo de intentos fallidos consecutivos se bloquea el inicio de sesión.
+    if (nuevosIntentos >= this.maxIntentos) {
+      const lockedUntil = this.now() + this.bloqueoMs;
       this.configRepo.updateConfig({
         loginLockout: { attempts: nuevosIntentos, lockedUntil }
       });
       return {
+        ok: false,
         bloqueado: true,
         lockedUntil,
-        restanteSegundos: Math.ceil(LOGIN_LOCKOUT_MS / 1000),
-        intentos: nuevosIntentos
+        bloqueadoHasta: lockedUntil,
+        restanteMs: this.bloqueoMs,
+        restanteSegundos: Math.ceil(this.bloqueoMs / 1000),
+        mensaje: `Superó el límite de ${this.maxIntentos} intentos fallidos. Inicio de sesión bloqueado durante ${Math.round(this.bloqueoMs / 1000)} segundos.`
       };
     }
 
     this.configRepo.updateConfig({
       loginLockout: { attempts: nuevosIntentos, lockedUntil: null }
     });
+    const intentosRestantes = this.maxIntentos - nuevosIntentos;
     return {
+      ok: false,
       bloqueado: false,
-      lockedUntil: null,
-      restanteSegundos: 0,
-      intentos: nuevosIntentos
+      intentosRestantes,
+      mensaje: `${mensaje} Intentos restantes: ${intentosRestantes}.`
     };
   }
 
@@ -81,8 +102,10 @@ class AuthService {
         ok: false,
         bloqueado: true,
         lockedUntil: bloqueo.lockedUntil,
+        bloqueadoHasta: bloqueo.bloqueadoHasta,
+        restanteMs: bloqueo.restanteMs,
         restanteSegundos: bloqueo.restanteSegundos,
-        mensaje: `Se ha alcanzado el límite de intentos. Intente nuevamente en ${bloqueo.restanteSegundos} segundos.`
+        mensaje: `Inicio de sesión bloqueado. Intente de nuevo en ${bloqueo.restanteSegundos} segundos.`
       };
     }
 
@@ -92,28 +115,14 @@ class AuthService {
 
     const usuarioEncontrado = this.userRepo.findByUsername(usuario);
     if (!usuarioEncontrado) {
-      const estadoFallo = this._registrarIntentoFallido();
-      return {
-        ok: false,
-        ...estadoFallo,
-        mensaje: estadoFallo.bloqueado
-          ? `Se ha alcanzado el límite de intentos. Formulario bloqueado por ${estadoFallo.restanteSegundos} segundos.`
-          : 'Usuario inexistente.'
-      };
+      return this._registrarFallo('Usuario o contraseña incorrectos.');
     }
 
     const hashAlmacenado = usuarioEncontrado.clave || '';
     const esValida = verifyPasswordHash(String(clave), hashAlmacenado);
 
     if (!esValida) {
-      const estadoFallo = this._registrarIntentoFallido();
-      return {
-        ok: false,
-        ...estadoFallo,
-        mensaje: estadoFallo.bloqueado
-          ? `Se ha alcanzado el límite de intentos. Formulario bloqueado por ${estadoFallo.restanteSegundos} segundos.`
-          : 'Contraseña incorrecta.'
-      };
+      return this._registrarFallo('Usuario o contraseña incorrectos.');
     }
 
     // Actualización transparente de SHA-256 legacy -> scrypt$ con sal

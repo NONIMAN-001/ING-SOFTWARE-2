@@ -4,6 +4,16 @@
  */
 
 (function () {
+  // Convierte cualquier texto en HTML inofensivo (evita XSS al usar innerHTML).
+  function escapeHtml(valor) {
+    return String(valor === undefined || valor === null ? '' : valor)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   const ICONOS = {
     // 1. Éxito (Check en círculo verde)
     success: `
@@ -66,20 +76,13 @@
     toast.className = `sys-toast sys-toast-${tipoNormalizado}`;
 
     const iconoHtml = ICONOS[tipoNormalizado] || ICONOS.success;
-    const escapar = (str) => String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
     toast.innerHTML = `
       <div class="sys-toast-icon-wrapper">
         ${iconoHtml}
       </div>
       <div class="sys-toast-content">
-        <div class="sys-toast-title">${escapar(titulo)}</div>
-        <div class="sys-toast-desc">${escapar(mensaje)}</div>
+        <div class="sys-toast-title">${escapeHtml(titulo)}</div>
+        <div class="sys-toast-desc">${escapeHtml(mensaje)}</div>
       </div>
       <button type="button" class="sys-toast-close" title="Cerrar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -128,7 +131,7 @@
 
     const texto = String(param1 || '').trim();
     // Limpieza de emojis iniciales que ya traía el código anterior
-    const textoLimpio = texto.replace(/^(?:✅|❌|⚠️|ℹ️|🔒)+\s*/u, '');
+    const textoLimpio = texto.replace(/^(?:✅|❌|⚠️|⚠|ℹ️|ℹ|🔒)+\s*/u, '');
 
     // Detección inteligente de casos conocidos de la guía de diseño
     const lower = textoLimpio.toLowerCase();
@@ -308,12 +311,13 @@
   }
 
   // Exposición en Window
+  window.escapeHtml = escapeHtml;
   window.mostrarNotificacion = mostrarNotificacion;
   window.Notificaciones = Notificaciones;
   window.mostrarConfirmacion = mostrarConfirmacion;
 
   // Exportar si está en entorno Node/CommonJS
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { mostrarNotificacion, Notificaciones, mostrarConfirmacion };
+    module.exports = { mostrarNotificacion, Notificaciones, mostrarConfirmacion, escapeHtml };
   }
 })();

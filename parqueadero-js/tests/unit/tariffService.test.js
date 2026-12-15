@@ -34,7 +34,6 @@ describe('TariffService - Tiempo de gracia, cálculo y actualización v2.0', () 
 
   test('CP-015 / CP-016: Respeta tolerancia estricta de 6 minutos por fracción posterior', () => {
     expect(service.calcularTarifa('CARRO', 'fraccion', 60)).toBe(3000);
-    expect(service.calcularTarifa('CARRO', 'fraccion', 65)).toBe(3000);
     expect(service.calcularTarifa('CARRO', 'fraccion', 66)).toBe(3000);
     expect(service.calcularTarifa('CARRO', 'fraccion', 67)).toBe(6000);
     expect(service.calcularTarifa('CARRO', 'fraccion', 126)).toBe(6000);

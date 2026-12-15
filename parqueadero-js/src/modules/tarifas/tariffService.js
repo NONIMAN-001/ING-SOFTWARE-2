@@ -1,9 +1,11 @@
 const {
   FRACTION_DURATION_MINUTES,
   FRACTION_TOLERANCE_MINUTES,
+  MIN_TOLERANCE_MINUTES,
+  MAX_TOLERANCE_MINUTES,
   SERVICE_TYPES
 } = require('../../shared/constants');
-const { validarTarifa } = require('../../shared/validators/tariffValidator');
+const { validarTarifa, validarTolerancia } = require('../../shared/validators/tariffValidator');
 
 class TariffService {
   constructor(tariffRepo, authService, configRepo = null) {
@@ -21,9 +23,8 @@ class TariffService {
       const cfg = this.configRepo.getConfig();
       const val = cfg && cfg.tiempoGraciaMinutos;
       if (val !== undefined && val !== null && val !== '') {
-        const num = Number(val);
-        if (Number.isInteger(num) && num >= 0 && num <= 59) {
-          return num;
+        if (validarTolerancia(val)) {
+          return Number(val);
         }
       }
     }
@@ -31,10 +32,7 @@ class TariffService {
   }
 
   validarTiempoGracia(valor) {
-    if (valor === undefined || valor === null || valor === '') return false;
-    if (typeof valor === 'boolean' || Array.isArray(valor)) return false;
-    const num = Number(valor);
-    return Number.isInteger(num) && num >= 0 && num <= 59;
+    return validarTolerancia(valor);
   }
 
   _sanitizarVehiculoTarifas(inputVehiculo) {
@@ -98,7 +96,7 @@ class TariffService {
       if (!this.validarTiempoGracia(tiempoGraciaMinutos)) {
         return {
           exito: false,
-          mensaje: 'El tiempo de gracia debe ser un número entero entre 0 y 59 minutos.'
+          mensaje: `El tiempo de gracia debe ser un número entero entre ${MIN_TOLERANCE_MINUTES} y ${MAX_TOLERANCE_MINUTES} minutos.`
         };
       }
     }
@@ -109,7 +107,15 @@ class TariffService {
     }
 
     if (this.configRepo && tiempoGraciaMinutos !== null && tiempoGraciaMinutos !== undefined) {
-      this.configRepo.updateConfig({ tiempoGraciaMinutos: Number(tiempoGraciaMinutos) });
+      const okGracia = this.configRepo.updateConfig({
+        tiempoGraciaMinutos: Number(String(tiempoGraciaMinutos).trim())
+      });
+      if (!okGracia) {
+        return {
+          exito: false,
+          mensaje: 'Las tarifas se guardaron, pero no se pudo guardar el tiempo de gracia.'
+        };
+      }
     }
 
     return {
@@ -119,6 +125,11 @@ class TariffService {
     };
   }
 
+  /**
+   * Calcula el valor a cobrar.
+   * - Dentro del tiempo de prórroga (minutos <= tolerancia) el cobro de fracción o día es $0.
+   * - Fracción: se cobra por hora; los minutos sobrantes mayores a la tolerancia suman otra fracción.
+   */
   calcularTarifa(
     tipoVehiculo,
     tipoServicio,
@@ -135,7 +146,7 @@ class TariffService {
       tiempoGraciaOverride !== null && tiempoGraciaOverride !== undefined
         ? Number(tiempoGraciaOverride)
         : this.obtenerTiempoGracia();
-    const mins = Math.max(0, Number(minutos) || 0);
+    const mins = Math.max(0, Math.floor(Number(minutos) || 0));
 
     if (tipoServicio === SERVICE_TYPES.FRACCION || tipoServicio === 'COMUN') {
       if (mins <= tiempoGracia) {

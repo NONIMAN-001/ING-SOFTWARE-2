@@ -60,7 +60,7 @@
           mensaje: 'El vehículo se registró correctamente.'
         });
 
-        let tarifaTexto = '$1.500 / 15m';
+        let tarifaTexto = '---';
         try {
           const tarifasRes = await window.parkingAPI.tariffs.getAll();
           const t = tarifasRes && tarifasRes.tarifas && tarifasRes.tarifas[tipoVehiculo];
@@ -81,10 +81,10 @@
         }
 
         const datosTicket = {
-          placa,
+          placa: (resultado.registro && resultado.registro.placa) || placa,
           tipoVehiculo,
-          tipoServicio,
-          entrada: new Date().toISOString(),
+          tipoServicio: (resultado.registro && resultado.registro.tipoServicio) || tipoServicio,
+          entrada: (resultado.registro && resultado.registro.entrada) || new Date().toISOString(),
           nombre,
           cedula,
           telefono,

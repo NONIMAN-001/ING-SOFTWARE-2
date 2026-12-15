@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('parkingAPI', {
   },
   reports: {
     getDailyIncome: () => ipcRenderer.invoke('reports:daily-income'),
+    getDailySummary: () => ipcRenderer.invoke('reports:daily-summary'),
     getHistory: (tipo) => ipcRenderer.invoke('reports:get-history', { tipo }),
     updateRecord: (id, datos, adminPassword) =>
       ipcRenderer.invoke('reports:update-record', { id, datos, adminPassword }),

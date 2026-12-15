@@ -1,7 +1,9 @@
-const { MAX_PERSONAL_FIELD_LENGTH } = require('../constants');
-const { validarTextoSeguro } = require('./textValidator');
+const { MAX_PERSONAL_FIELD_LENGTH, MAX_ACCOUNT_FIELD_LENGTH } = require('../constants');
+const { validarTextoSeguro, validarNombrePersona } = require('./textValidator');
 
-const ALLOWED_EMAIL_REGEX = /^[^\s@]+@(gmail|hotmail|outlook)\.com$/i;
+const ALLOWED_EMAIL_REGEX = /^[^\s@<>"'`]+@(gmail|hotmail|outlook)\.com$/i;
+const MENSAJE_LIMITE = `Límite de ${MAX_ACCOUNT_FIELD_LENGTH} caracteres alcanzado`;
+const MENSAJE_NO_COINCIDEN = 'Las contraseñas no coinciden';
 
 function validarCorreoPermitido(correo) {
   if (!correo || typeof correo !== 'string') return false;
@@ -26,30 +28,38 @@ function validarConfirmacionContrasenas(password, confirmPassword) {
     return { ok: false, mensaje: 'Debe confirmar la contraseña.' };
   }
   if (pass !== conf) {
-    return { ok: false, mensaje: 'Las contraseñas no coinciden' };
+    return { ok: false, mensaje: MENSAJE_NO_COINCIDEN };
   }
   return { ok: true };
 }
 
 function validarRegistroCuenta({ nombre, apellido, correo, password, confirmPassword }) {
+  if (!validarLongitudCampos([nombre, apellido, correo, password, confirmPassword])) {
+    return { ok: false, mensaje: MENSAJE_LIMITE };
+  }
+
   const nom = String(nombre || '').trim();
   const ape = String(apellido || '').trim();
   const email = String(correo || '').trim();
+  const pass = String(password || '');
+  const conf = String(confirmPassword || '');
 
   if (!nom || !ape || !email) {
     return { ok: false, mensaje: 'Por favor complete todos los campos obligatorios.' };
   }
 
-  for (const [label, val] of [['El nombre', nom], ['El apellido', ape], ['El correo', email]]) {
-    const seguro = validarTextoSeguro(val, label);
-    if (!seguro.ok) return seguro;
-    if (val.length > MAX_PERSONAL_FIELD_LENGTH) {
-      return {
-        ok: false,
-        mensaje: `${label} no puede superar los ${MAX_PERSONAL_FIELD_LENGTH} caracteres.`
-      };
-    }
+  // La coincidencia de contraseñas se valida antes que el resto para que el
+  // usuario reciba el mensaje exacto «Las contraseñas no coinciden».
+  if (pass !== conf) {
+    return { ok: false, mensaje: MENSAJE_NO_COINCIDEN };
   }
+
+  const vNombre = validarNombrePersona(nom, 'nombre');
+  if (!vNombre.ok) return { ok: false, mensaje: vNombre.mensaje };
+  const vApellido = validarNombrePersona(ape, 'apellido');
+  if (!vApellido.ok) return { ok: false, mensaje: vApellido.mensaje };
+  const vCorreo = validarTextoSeguro(email, 'El correo');
+  if (!vCorreo.ok) return vCorreo;
 
   if (!validarCorreoPermitido(email)) {
     return {
@@ -63,6 +73,8 @@ function validarRegistroCuenta({ nombre, apellido, correo, password, confirmPass
 
 module.exports = {
   ALLOWED_EMAIL_REGEX,
+  MENSAJE_LIMITE,
+  MENSAJE_NO_COINCIDEN,
   validarCorreoPermitido,
   validarLongitudCampos,
   validarConfirmacionContrasenas,
